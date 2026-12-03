@@ -117,7 +117,6 @@ jobs:
         shell: bash
         env:
           NAPI_TARGET: ${{ matrix.settings.target }}
-        shell: bash
 
       - name: Upload artifact
         uses: actions/upload-artifact@v7
