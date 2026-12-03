@@ -25,14 +25,14 @@
     "test:coverage:ci": "turbo run test:coverage:ci"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.8",
-    "@changesets/changelog-github": "^1.0.1",
-    "@changesets/cli": "^3.0.3",
-    "@types/node": "^26.6.6",
-    "@vitest/coverage-istanbul": "5.1.1",
+    "@biomejs/biome": "2.6.9",
+    "@changesets/changelog-github": "^2.0.0",
+    "@changesets/cli": "^3.1.0",
+    "@types/node": "^26.6.11",
+    "@vitest/coverage-istanbul": "5.1.2",
     "turbo": "^2.11.13",
     "typescript": "^7.0.2",
-    "vitest": "^5.1.1"
+    "vitest": "^5.1.2"
   },
   "workspaces": [
     "docs",
