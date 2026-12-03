@@ -50,7 +50,7 @@ To select WASI explicitly, import from `@open-spaced-repetition/binding-wasm32-w
 :::note COOP/COEP and threading
 The WASI build does not need Cross-Origin-Opener-Policy or Cross-Origin-Embedder-Policy headers or shared memory.
 
-`computeParameters` and `evaluateWithTimeSeriesSplits` return Promises. The native binding runs them as background tasks. The WASI Preview 1 target (`wasm32-wasip1`) computes synchronously on the calling thread and then wrap the result in a Promise. In browsers, you should call them from a dedicated Worker to keep the page responsive; the Worker can forward progress callbacks to the page with `postMessage`.
+`computeParameters` and `evaluateWithTimeSeriesSplits` return Promises. The native binding runs them as background tasks. The WASI Preview 1 target (`wasm32-wasip1`) computes synchronously on the calling thread and then wraps the result in a Promise. In browsers, you should call them from a dedicated Worker to keep the page responsive; the Worker can forward progress callbacks to the page with `postMessage`.
 :::
 
 ## The review-log pipeline
