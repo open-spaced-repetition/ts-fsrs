@@ -58,7 +58,7 @@ console.log(parameters)
 
 Pass the same `modelVersion` to `convertCsvToFsrsItems(data, nextDayStartsAt, timezoneOrOffset, modelVersion)` and `computeParameters`. The default is FSRS7, using fractional study days normalized to each study day’s actual duration between local rollover boundaries (including DST). Select FSRS6 explicitly to use whole study days.
 
-With either WASI Preview 1 target (`wasm32-wasip1` or `wasm32-wasip1-threads`), `computeParameters` and `evaluateWithTimeSeriesSplits` run synchronously on the current worker and wrap the completed result in a `Promise` for API compatibility. In browser applications, call these methods from a dedicated Worker so the main thread stays responsive. Progress callbacks are supported; return `false` to stop the operation.
+With the WASI Preview 1 target (`wasm32-wasip1`), `computeParameters` and `evaluateWithTimeSeriesSplits` run synchronously on the current worker and wrap the completed result in a `Promise` for API compatibility. In browser applications, call these methods from a dedicated Worker so the main thread stays responsive. Progress callbacks are supported; return `false` to stop the operation.
 
 ### CSV Timezone Input
 
@@ -91,89 +91,59 @@ Due to technical limitations, at most two learning steps and one relearning step
 
 If you are already using more steps with FSRS, be careful when changing the number of steps. Reducing the number of steps can significantly lower retention, and FSRS may need a long time to adapt to the new step configuration.
 
-## Dynamic WASI Initialization
+## WASI in Browsers
 
-Before using this setup, install the WASI asset package manually:
+Install the WASI package and import it from a dedicated Worker:
 
 ```bash
-pnpm add @open-spaced-repetition/binding-wasm32-wasi
+pnpm add @open-spaced-repetition/binding-wasm32-wasip1
 ```
 
-In Vite, you can load the WASM asset with `?url` and the worker with `?worker`, then initialize the optimizer through the dynamic entry:
-
 ```ts
-import { initOptimizer } from '@open-spaced-repetition/binding/dynamic-wasi'
-import wasmUrl from '@open-spaced-repetition/binding-wasm32-wasi/fsrs-binding.wasm32-wasi.wasm?url'
-import WasiWorker from '@open-spaced-repetition/binding-wasm32-wasi/wasi-worker-browser.mjs?worker'
+// training.worker.ts
+import {
+  computeParameters,
+  FSRSBindingItem,
+  FSRSBindingReview,
+} from '@open-spaced-repetition/binding-wasm32-wasip1'
 
-const binding = await initOptimizer({
-  wasm: wasmUrl,
-  worker: () => new WasiWorker(),
-})
-
-const item = new binding.FSRSBindingItem([
-  new binding.FSRSBindingReview(3, 0),
-  new binding.FSRSBindingReview(4, 1),
+const item = new FSRSBindingItem([
+  new FSRSBindingReview(3, 0),
+  new FSRSBindingReview(4, 1),
 ])
 
-const parameters = await binding.computeParameters([item], {
+const parameters = await computeParameters([item], {
   enableShortTerm: true,
   numRelearningSteps: 1,
 })
 
-console.log(parameters)
+postMessage(parameters)
 ```
 
-For browser deployments, enable cross-origin isolation to avoid worker and WASM loading issues. In practice, serve the page with both of these headers:
-
-```http
-Cross-Origin-Opener-Policy: same-origin
-Cross-Origin-Embedder-Policy: require-corp
-```
-
-Example plugin using dynamic WASI for in-browser training:
-
-- [FSRS Parameter Optimizer (Chrome Web Store)](https://chromewebstore.google.com/detail/fsrs-parameter-optimizer/hkbooedgcdmlhjgbljkgmdmfggklkmji)
-
-## WASI Without Dynamic Loading
-
-If you do not need dynamic WASI loading, you can let pnpm install the WASI package automatically by enabling `wasm32` in `supportedArchitectures`:
-
-```json
-{
-  "pnpm": {
-    "supportedArchitectures": {
-      "cpu": ["current", "wasm32"]
-    }
-  }
-}
-```
-
-When using this approach, make sure your framework does not prebundle or tree-shake `@open-spaced-repetition/binding` in a way that drops the WASM asset.
-
-For example:
-
-- In Next.js, add `@open-spaced-repetition/binding` to `serverExternalPackages`
-- In Vite, add `@open-spaced-repetition/binding` to `optimizeDeps.exclude`
+The `wasm32-wasip1` target does not need `SharedArrayBuffer` or COOP/COEP headers. Make sure your framework does not prebundle the package in a way that drops the WASM asset. For example, in Vite:
 
 ```ts
 // vite.config.ts
 import { defineConfig } from 'vite'
 
 export default defineConfig({
+  worker: { format: 'es' },
   optimizeDeps: {
-    exclude: ['@open-spaced-repetition/binding'],
+    exclude: ['@open-spaced-repetition/binding-wasm32-wasip1'],
   },
 })
 ```
 
+In Next.js, add `@open-spaced-repetition/binding` to `serverExternalPackages`.
+
+Example plugin running WASI training in the browser:
+
+- [FSRS Parameter Optimizer (Chrome Web Store)](https://chromewebstore.google.com/detail/fsrs-parameter-optimizer/hkbooedgcdmlhjgbljkgmdmfggklkmji)
+
 ## Notes
 
-- **Edge runtimes are not supported by the default WASI path.**
-- For browser usage, prefer bundling the generated WASM and worker assets explicitly.
-- In browsers, set `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp` so worker and WASM resources can load without cross-origin isolation issues.
-- The Vite example above requires `@open-spaced-repetition/binding-wasm32-wasi` to be installed explicitly.
-- If you rely on pnpm `supportedArchitectures` instead of dynamic loading, exclude `@open-spaced-repetition/binding` from framework optimization when needed so the WASM asset is not dropped.
+- For Cloudflare Workers/workerd, use `@open-spaced-repetition/binding-wasm32-wasip1/workerd` with the `/wasm` module.
+- In browsers, call training and evaluation from a dedicated Worker; they block the thread they run on.
 - For scheduler-only workloads, use [`ts-fsrs`](https://www.npmjs.com/package/ts-fsrs).
 
 ## Examples
