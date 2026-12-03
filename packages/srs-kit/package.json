@@ -131,7 +131,7 @@
     "build": "tsdown"
   },
   "devDependencies": {
-    "temporal-polyfill": "^1.0.8",
+    "temporal-polyfill": "^1.0.9",
     "tsdown": "0.23.7",
     "typescript": "^6.0.3"
   },
