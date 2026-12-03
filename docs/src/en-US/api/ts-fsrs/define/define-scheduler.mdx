@@ -17,7 +17,7 @@ defineScheduler({ model, chrono, preview? }): CustomScheduler
 
 | Parameter | Type | Notes |
 | --- | --- | --- |
-| `model` | `Model` | Owns memory-state updates, interval math, and an optional `ratings` scale, e.g. `FSRS6Model`. |
+| `model` | `Model` | Contains memory-state updates, interval math, and an optional `ratings` scale, e.g. `FSRS6Model`. |
 | `chrono` | `Chrono` | Owns the time representation and day arithmetic. |
 | `preview` | `{ grades: readonly G[] }` | Optional non-empty subset of the model's grades. `preview()` yields only those grades in ascending value order and narrows the yielded `grade` type. It does not narrow `review()`. If `model` is a union, `preview.grades` and `review()` accept only grades shared by every possible model. |
 

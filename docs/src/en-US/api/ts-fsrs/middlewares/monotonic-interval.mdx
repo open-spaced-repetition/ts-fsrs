@@ -14,7 +14,7 @@ import monotonicCode from '@/snippets/run-code/api/ts-fsrs/middlewares/monotonic
 import { schedulerMonotonicIntervalMiddleware } from 'ts-fsrs/middlewares'
 ```
 
-It processes all grades in ascending scale order and prevents intervals from decreasing, so harder grades are not scheduled later than easier ones. Once a result of one day or more exists, each later non-lapse candidate of one day or more is at least one day longer than the previous result, and later sub-day candidates keep the previous result. Consecutive lapse grades may tie, as can grades capped at `maximumInterval`. Until a result of one day or more exists, a non-lapse candidate that is no shorter than the previous candidate at second precision, and would land on the same second as the previous result, is moved one second later. Zero-day intervals may tie.
+It processes all grades in ascending scale order and prevents intervals from decreasing, so harder grades are not scheduled later than easier ones. When a result of one day or more exists, each later non-lapse candidate of one day or more is at least one day longer than the previous result, and later sub-day candidates keep the previous result. Consecutive lapse grades may have the same interval, as can grades capped at `maximumInterval`. Until a result of one day or more exists, The intervals will be kept at least one second apart, Zero-day intervals may tie.
 
 ```ts twoslash file="../../../../snippets/run-code/api/ts-fsrs/middlewares/monotonic-interval.ts"
 ```
