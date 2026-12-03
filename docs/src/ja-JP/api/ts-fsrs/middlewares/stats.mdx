@@ -14,7 +14,9 @@ import statsCode from '@/snippets/run-code/api/ts-fsrs/middlewares/stats.ts?raw'
 import { schedulerStatsMiddleware } from 'ts-fsrs/middlewares'
 ```
 
-これはカードの `reps` と `lapses` を管理します。Review 状態のカードに `lapse: true` の評価を付けると `lapses` が 1 増えます。デフォルトのスケールでは Again が該当します。
+これは各カードに `reps` と `lapses` を保存します。Review カードに対する Again 評価が 1 回の忘却となります。
+
+カスタムレーティングスケールを使用する場合、`lapse: true` が設定された任意の評価が忘却になります。
 
 ```ts twoslash file="../../../../snippets/run-code/api/ts-fsrs/middlewares/stats.ts"
 ```

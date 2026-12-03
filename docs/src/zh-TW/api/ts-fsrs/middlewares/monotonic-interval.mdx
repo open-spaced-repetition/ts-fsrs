@@ -1,6 +1,6 @@
 ---
 title: MonotonicInterval
-description: 內建中介軟體 schedulerMonotonicIntervalMiddleware——依模型的評分方案確保間隔單調不減
+description: 內建中介軟體 schedulerMonotonicIntervalMiddleware——跨評分排序間隔
 ---
 
 import RunCode from '../../../../components/RunCode'
@@ -14,7 +14,7 @@ import monotonicCode from '@/snippets/run-code/api/ts-fsrs/middlewares/monotonic
 import { schedulerMonotonicIntervalMiddleware } from 'ts-fsrs/middlewares'
 ```
 
-它依評分方案中的評分升冪處理，確保間隔不遞減，因此較難的評分不會比容易的評分安排得更晚。出現一天以上的結果後，後續一天以上的非遺忘候選至少比前一結果長一天，不到一天的候選沿用前一結果。連續的遺忘評分可以相等，達到 `maximumInterval` 上限的評分也可以相等。在出現一天以上的結果之前，若非遺忘候選按秒四捨五入後不短於前一候選，且會與前一結果落在同一秒，則順延一秒；零天間隔可以相等。
+它依評分方案中的評分升冪處理，確保間隔不遞減，因此較難的評分不會比容易的評分安排得更晚。出現一天以上的結果後，後續一天以上的非遺忘候選至少比前一結果長一天，不到一天的候選沿用前一結果。連續的遺忘評分可以相等，達到 `maximumInterval` 上限的評分也可以相等。在出現一天以上的結果之前，間隔會保持至少相隔一秒。零天間隔可以相等。
 
 ```ts twoslash file="../../../../snippets/run-code/api/ts-fsrs/middlewares/monotonic-interval.ts"
 ```

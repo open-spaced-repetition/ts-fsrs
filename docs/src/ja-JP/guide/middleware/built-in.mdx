@@ -13,10 +13,10 @@ description: ts-fsrs に同梱されるミドルウェアポリシーと、Defau
 | `schedulerLearningStepsMiddleware` | `enableShortTerm` が有効な場合に明示的な `learningSteps` と `relearningSteps` を適用し、`learningStep` を管理します。追加パラメータなしで `scheduler.ratings` から各グレードの学習ステップ上の役割を導出します（すべての忘却グレードを Again、非忘却グレード昇順 `p1..pn` で `n >= 2` のとき `pn` を Easy、`p(n-1)`（`n = 1` なら `p1`）を Good、残りを Hard）。`enableShortTerm` にかかわらず、モデルによる間隔も含め、最終間隔が `graduatingInterval`（既定 1 日）未満なら `Learning`/`Relearning` に割り当てます。`enableShortTerm` が有効で現在の状態にステップが設定されている場合、対応するステップがない非忘却グレードは少なくとも `graduatingInterval` を使います。ステップがあるグレードはそのステップを使い、`allowModelOverride` が有効でモデル間隔の方が長ければモデル間隔を使います（忘却グレードでは `graduatingInterval` が上限）。 |
 | `schedulerFuzzingMiddleware` | `enableFuzz` が有効な場合に間隔を分散します。`cardId` と復習回数を使うため結果を再現できます。`createSchedulerFuzzingMiddleware()` で範囲や乱数生成器を指定できます。 |
 | `schedulerMaximumIntervalMiddleware` | 日単位の間隔を `maximumInterval` 以下に制限します。呼び出しから戻る際、明示的な学習ステップはこの上限を上書きできます。 |
-| `schedulerStatsMiddleware` | `reps` と `lapses` を管理します。リセット時に消去するかは `clearStatsOnForget` で指定します。Review 状態のカードで `scheduler.ratings.isLapse(grade)` が `true` の場合に忘却を 1 回と数え、ロールバック時に元に戻します。 |
+| `schedulerStatsMiddleware` | `reps` と `lapses` を管理します。リセット時に消去するかは `clearStatsOnForget` で指定します。Review 状態のカードに対する Again 評価（カスタムスケールでは `scheduler.ratings.isLapse(grade)` が `true` の場合）を忘却として数え、ロールバック時に元に戻します。 |
 | `schedulerMonotonicIntervalMiddleware` | スケールの全グレードを昇順に処理し、間隔が減少しないようにします。1 日以上の結果が出た後は、後続する 1 日以上の非忘却候補は前の結果より少なくとも 1 日長くなり、1 日未満の候補は前の結果を保ちます。連続する忘却グレードや `maximumInterval` の上限に達したグレードは同じ間隔になることがあります。1 日以上の結果が出るまでは、秒単位に丸めて前の候補以上で、かつ前の結果と同じ秒になる非忘却候補を 1 秒後にずらします。0 日の間隔は同じ値になる場合があります。 |
 | `schedulerScheduledDaysMiddleware` | 最終間隔を非負の `scheduledDays` としてカードに保存し、変更前の値を revlog に記録します。既定の `fractionalDays: false` では日数を切り捨て、一日未満のステップは `0` になります。`true` では `0.5` などの小数の日数を保持します。 |
-| `schedulerLeechMiddleware` | `scheduler.ratings.isLapse` で数えた忘却回数が正の `leechThreshold` の倍数に達するたびに、`scheduleStatus` を `suspended` にします。デフォルトの閾値 `0` では無効です。カード選択時にこの状態を考慮するのはアプリケーションの役割です。 |
+| `schedulerLeechMiddleware` | 忘却回数が正の `leechThreshold` の倍数に達するたびに、`scheduleStatus` を `suspended` にします。デフォルトの閾値 `0` では無効です。カード選択時にこの状態を考慮するのはアプリケーションの役割です。 |
 | `schedulerCostAdrMiddleware` | FSRS 専用（既定スケール）。`costAdrPolicy` と `goalCostWeight` を使い、記憶状態と復習コストに応じて保持率を調整します。スケジューラの構成時は `schedulerDesiredRetentionMiddleware` の代わりに使用し、併用しないでください。 |
 
 ## カスタムスケールと `createSchedulerDesiredRetentionMiddleware`

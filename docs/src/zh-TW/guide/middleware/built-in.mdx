@@ -13,10 +13,10 @@ description: 了解 ts-fsrs 隨附的中介軟體策略，以及 DefaultSchedule
 | `schedulerLearningStepsMiddleware` | 啟用 `enableShortTerm` 時套用顯式 `learningSteps` 和 `relearningSteps`，維護 `learningStep`。無需額外參數即可由 `scheduler.ratings` 推導各評分在學習步驟中的角色：所有遺忘評分視為 Again；非遺忘評分依升冪 `p1..pn` 排列時，`n >= 2` 則 `pn` 為 Easy，`p(n-1)`（`n = 1` 時為 `p1`）為 Good，其餘為 Hard。無論 `enableShortTerm` 是否啟用，最終間隔小於 `graduatingInterval`（預設一天，包含模型間隔）時均映射為 `Learning`/`Relearning`。啟用 `enableShortTerm` 且目前狀態設定了步驟時，沒有對應步驟的非遺忘評分至少使用 `graduatingInterval`；有對應步驟的評分使用該步驟，啟用 `allowModelOverride` 後若模型間隔較長則改用模型間隔（遺忘評分改用的模型間隔不超過 `graduatingInterval`）。 |
 | `schedulerFuzzingMiddleware` | 啟用 `enableFuzz` 時分散間隔，使用 `cardId` 與複習次數產生可重現的結果。`createSchedulerFuzzingMiddleware()` 支援自訂範圍與亂數產生器。 |
 | `schedulerMaximumIntervalMiddleware` | 將天級間隔限制在 `maximumInterval` 以內；呼叫鏈回傳時，明確指定的學習步驟可以覆寫這個上限。 |
-| `schedulerStatsMiddleware` | 維護 `reps` 與 `lapses`，由 `clearStatsOnForget` 決定重設時是否清除。Review 狀態的卡片滿足 `scheduler.ratings.isLapse(grade)` 即計為一次遺忘（復原時對應回退）。 |
+| `schedulerStatsMiddleware` | 維護 `reps` 與 `lapses`，由 `clearStatsOnForget` 決定重設時是否清除。對 Review 卡片上的每次 Again 評分（或在自訂評分方案下 `scheduler.ratings.isLapse(grade)` 為 `true` 時）計為一次遺忘（復原時對應回退）。 |
 | `schedulerMonotonicIntervalMiddleware` | 依評分方案中的評分升冪處理，確保間隔不遞減。出現一天以上的結果後，後續一天以上的非遺忘候選至少比前一結果長一天，不到一天的候選沿用前一結果。連續的遺忘評分可以相等，達到 `maximumInterval` 上限的評分也可以相等。在出現一天以上的結果之前，若非遺忘候選按秒四捨五入後不短於前一候選，且會與前一結果落在同一秒，則順延一秒；零天間隔可以相等。 |
 | `schedulerScheduledDaysMiddleware` | 將最終間隔儲存為卡片上非負的 `scheduledDays`，並把原值寫入 revlog。預設 `fractionalDays: false` 時向下取整，不到一天的步驟記為 `0`；設為 `true` 時保留小數，例如 `0.5`。 |
-| `schedulerLeechMiddleware` | 遺忘次數（依 `scheduler.ratings.isLapse` 計數）每達到正數 `leechThreshold` 的整數倍時，將 `scheduleStatus` 設為 `suspended`。預設閾值 `0` 關閉此行為；應用程式選卡時需要自行遵守該狀態。 |
+| `schedulerLeechMiddleware` | 遺忘次數每達到正數 `leechThreshold` 的整數倍時，將 `scheduleStatus` 設為 `suspended`。預設閾值 `0` 關閉此行為；應用程式選卡時需要自行遵守該狀態。 |
 | `schedulerCostAdrMiddleware` | 僅限 FSRS（預設評分方案）。透過 `costAdrPolicy` 與 `goalCostWeight`，依記憶狀態與複習成本調整保留率。組合排程器時應取代 `schedulerDesiredRetentionMiddleware`，不要同時使用兩者。 |
 
 ## 自訂評分方案與 `createSchedulerDesiredRetentionMiddleware`
