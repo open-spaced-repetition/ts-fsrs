@@ -16,12 +16,30 @@ import schedulerCode from '@/snippets/run-code/api/ts-fsrs/scheduler.ts?raw'
 | --- | --- | --- |
 | `newCard` | `newCard(input?)` | A card in its default state. |
 | `review` | `review({ card, grade, now? })` | `{ card, revlog }` for the review. |
-| `preview` | `preview({ card, now? })` | A lazy iterable of `{ grade, card, revlog }` for each of the four grades. |
+| `forward` | `forward({ history, initialCard? })` | Returns a `{ card, revlog }` for each `{ rating, reviewTime }` history item, replayed in order from `initialCard` (or a new card at the first review time). An empty history returns `[]`. |
+| `preview` | `preview({ card, now? })` | A lazy iterable of `{ grade, card, revlog }` for each grade in `scheduler.ratings.preview` in ascending value order (all four FSRS grades by default). |
 | `rollback` | `rollback({ card, revlog })` | The card before a review, using its saved revlog. |
 | `forget` | `forget({ card, now? })` | A card reset through its defaults. |
 | `nextInterval` | `nextInterval(memoryState, desiredRetention, { card, grade, elapsedDays })` | Uses an already computed post-rating memory state and returns days through `handlers.nextInterval`. It does not run review handlers or advance the card or chrono. |
 
 `review` and `preview` never mutate their input card; they return new cards. `rollback` takes a review's `{ card, revlog }` and restores the pre-review card.
+
+`review`, `nextInterval`, `forward`, and revlog validate grades with `scheduler.ratings.gradeSchema` (rejecting manual or out-of-scale ratings by throwing `SRSSchemaError`); `forward` validates the rating of every history item before running `model.step`.
+
+To use `forward()`, pass `history` in chronological order, and keep the array and its entries unchanged until `forward()` returns, including from inside model and middleware callbacks.
+
+## Rating scale (`scheduler.ratings`)
+
+Every scheduler instance exposes a frozen `ratings: SchedulerRatings` object which is computed once per `defineScheduler` call and shared across every `create()` and `.use()` branch:
+
+| Member | Meaning |
+| --- | --- |
+| `scale` | A frozen copy of the model's `RatingScale`; each entry keeps only `value` and any flag that is set to `true` (`defaultRatingScale` itself when `ratings` is omitted). |
+| `grades` | A frozen copy of non-manual grade values in ascending numeric order. |
+| `preview` | A frozen copy of the preview grade subset in ascending numeric order (defaults to `grades`). |
+| `manual` | A frozen copy of manual rating values in ascending numeric order. |
+| `gradeSchema` / `ratingSchema` | Schemas which validate grades (non-manual) and all scale ratings (including manual). |
+| `isLapse(grade)` / `isManual(rating)` | Predicates which classify lapse grades and manual ratings. |
 
 ## Card state and scheduleStatus
 
