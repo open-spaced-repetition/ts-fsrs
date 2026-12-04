@@ -9,11 +9,8 @@ import {
   FSRSBindingReview,
 } from '@open-spaced-repetition/binding'
 
-const describeWasi = ['wasm32-wasip1', 'wasm32-wasi'].includes(
-  process.env.NAPI_RS_WASI_FLAVOR ?? ''
-)
-  ? describe
-  : describe.skip
+const describeWasi =
+  process.env.NAPI_RS_WASI_FLAVOR === 'wasm32-wasip1' ? describe : describe.skip
 
 function createItem() {
   return new FSRSBindingItem([

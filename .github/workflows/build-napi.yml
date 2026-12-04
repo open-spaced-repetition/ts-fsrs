@@ -54,9 +54,6 @@ jobs:
           - host: ubuntu-latest
             target: aarch64-linux-android
           - host: ubuntu-latest
-            target: wasm32-wasip1-threads
-            extra_flags: --dts index.d.cts
-          - host: ubuntu-latest
             target: wasm32-wasip1
             extra_flags: --dts index.d.cts
 
@@ -120,10 +117,6 @@ jobs:
         shell: bash
         env:
           NAPI_TARGET: ${{ matrix.settings.target }}
-      - name: Copy dynamic loader files
-        if: matrix.settings.target != 'wasm32-wasip1'
-        run: pnpm exec turbo run build:dynamic --filter=@open-spaced-repetition/binding
-        shell: bash
 
       - name: Upload artifact
         uses: actions/upload-artifact@v7

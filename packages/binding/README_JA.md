@@ -58,7 +58,7 @@ console.log(parameters)
 
 `convertCsvToFsrsItems(data, nextDayStartsAt, timezoneOrOffset, modelVersion)` と `computeParameters` には同じ `modelVersion` を指定してください。既定の FSRS7 は現地の学習日境界間の実際の長さ（夏時間を含む）で正規化した小数日数を使い、同日内の間隔も保持します。整数の学習日を使う場合は FSRS6 を明示的に指定してください。
 
-WASI Preview 1 のどちらのターゲット（`wasm32-wasip1` または `wasm32-wasip1-threads`）でも、`computeParameters` と `evaluateWithTimeSeriesSplits` は現在の Worker 上で同期的に実行され、完了した結果を API 互換性のため `Promise` にラップして返します。ブラウザではメインスレッドをブロックしないよう、専用 Worker からこれらのメソッドを呼び出してください。進捗コールバックにも対応しており、`false` を返すと処理を停止できます。
+WASI Preview 1 ターゲット（`wasm32-wasip1`）では、`computeParameters` と `evaluateWithTimeSeriesSplits` は現在の Worker 上で同期的に実行され、完了した結果を API 互換性のため `Promise` にラップして返します。ブラウザではメインスレッドをブロックしないよう、専用 Worker からこれらのメソッドを呼び出してください。進捗コールバックにも対応しており、`false` を返すと処理を停止できます。
 
 ### CSV のタイムゾーン入力
 
@@ -91,89 +91,59 @@ console.log(stepStats.recommendedRelearningSteps)
 
 すでに FSRS でより多くのステップを使っている場合は、ステップ数を変更する際に注意してください。ステップ数を減らすと保持率が大きく下がる可能性があり、FSRS が新しいステップ構成に適応するまで長い時間がかかることがあります。
 
-## WASI の動的初期化
+## ブラウザでの WASI
 
-この構成を使う前に、WASI アセット用パッケージを手動でインストールする必要があります:
+WASI パッケージをインストールし、専用 Worker から import します。
 
 ```bash
-pnpm add @open-spaced-repetition/binding-wasm32-wasi
+pnpm add @open-spaced-repetition/binding-wasm32-wasip1
 ```
 
-Vite では、WASM を `?url`、worker を `?worker` で読み込み、動的エントリ経由でオプティマイザーを初期化できます。
-
 ```ts
-import { initOptimizer } from '@open-spaced-repetition/binding/dynamic-wasi'
-import wasmUrl from '@open-spaced-repetition/binding-wasm32-wasi/fsrs-binding.wasm32-wasi.wasm?url'
-import WasiWorker from '@open-spaced-repetition/binding-wasm32-wasi/wasi-worker-browser.mjs?worker'
+// training.worker.ts
+import {
+  computeParameters,
+  FSRSBindingItem,
+  FSRSBindingReview,
+} from '@open-spaced-repetition/binding-wasm32-wasip1'
 
-const binding = await initOptimizer({
-  wasm: wasmUrl,
-  worker: () => new WasiWorker(),
-})
-
-const item = new binding.FSRSBindingItem([
-  new binding.FSRSBindingReview(3, 0),
-  new binding.FSRSBindingReview(4, 1),
+const item = new FSRSBindingItem([
+  new FSRSBindingReview(3, 0),
+  new FSRSBindingReview(4, 1),
 ])
 
-const parameters = await binding.computeParameters([item], {
+const parameters = await computeParameters([item], {
   enableShortTerm: true,
   numRelearningSteps: 1,
 })
 
-console.log(parameters)
+postMessage(parameters)
 ```
 
-ブラウザでこの構成をデプロイする場合は、worker と WASM の読み込み時に cross-origin isolation の問題を避けるため、cross-origin isolation を有効にすることを推奨します。通常はレスポンスヘッダーに次の 2 つを設定します。
-
-```http
-Cross-Origin-Opener-Policy: same-origin
-Cross-Origin-Embedder-Policy: require-corp
-```
-
-ブラウザ内トレーニングで dynamic WASI を使っている実例プラグイン:
-
-- [FSRS Parameter Optimizer (Chrome Web Store)](https://chromewebstore.google.com/detail/fsrs-parameter-optimizer/hkbooedgcdmlhjgbljkgmdmfggklkmji)
-
-## 動的ロードを使わない WASI
-
-dynamic WASI ロードが不要な場合は、pnpm の `supportedArchitectures` で `wasm32` を有効にすることで、対応する WASI パッケージを自動的にインストールできます。
-
-```json
-{
-  "pnpm": {
-    "supportedArchitectures": {
-      "cpu": ["current", "wasm32"]
-    }
-  }
-}
-```
-
-この方法では、フレームワークの事前バンドルや tree-shaking によって `@open-spaced-repetition/binding` と WASM アセットが落とされないように注意してください。
-
-たとえば:
-
-- Next.js では `@open-spaced-repetition/binding` を `serverExternalPackages` に追加する
-- Vite では `@open-spaced-repetition/binding` を `optimizeDeps.exclude` に追加する
+`wasm32-wasip1` ターゲットは `SharedArrayBuffer` も COOP/COEP ヘッダも必要としません。WASM アセットが落ちるような形でフレームワークがパッケージを事前バンドルしないようにしてください。たとえば Vite では次のようにします。
 
 ```ts
 // vite.config.ts
 import { defineConfig } from 'vite'
 
 export default defineConfig({
+  worker: { format: 'es' },
   optimizeDeps: {
-    exclude: ['@open-spaced-repetition/binding'],
+    exclude: ['@open-spaced-repetition/binding-wasm32-wasip1'],
   },
 })
 ```
 
+Next.js では `@open-spaced-repetition/binding` を `serverExternalPackages` に追加してください。
+
+ブラウザで WASI による学習を実行するプラグインの例：
+
+- [FSRS Parameter Optimizer (Chrome Web Store)](https://chromewebstore.google.com/detail/fsrs-parameter-optimizer/hkbooedgcdmlhjgbljkgmdmfggklkmji)
+
 ## 注意点
 
-- **デフォルトの WASI 経路は edge runtime をサポートしていません。**
-- ブラウザで使う場合は、WASM と worker を明示的にバンドルすることを推奨します。
-- ブラウザでは `Cross-Origin-Opener-Policy: same-origin` と `Cross-Origin-Embedder-Policy: require-corp` を設定し、worker と WASM の読み込みで cross-origin isolation の問題が起きないようにしてください。
-- 上記の Vite 例では `@open-spaced-repetition/binding-wasm32-wasi` を明示的にインストールする必要があります。
-- dynamic ロードではなく pnpm `supportedArchitectures` を使う場合は、必要に応じて `@open-spaced-repetition/binding` をフレームワーク最適化から除外し、WASM アセットが落ちないようにしてください。
+- Cloudflare Workers/workerd では、`/wasm` モジュールと組み合わせて `@open-spaced-repetition/binding-wasm32-wasip1/workerd` を使ってください。
+- ブラウザでは学習と評価を専用 Worker から呼び出してください。実行中のスレッドをブロックします。
 - スケジューリングだけが必要な場合は [`ts-fsrs`](https://www.npmjs.com/package/ts-fsrs) を使ってください。
 
 ## 例
