@@ -67,6 +67,7 @@ jobs:
         uses: ./.github/actions/setup-node-pnpm
 
       - name: Install Rust
+        id: rust-toolchain
         uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy, rustfmt
@@ -75,3 +76,4 @@ jobs:
         run: pnpm run check
         env:
           TURBO_PLATFORM: ${{ matrix.platform }}
+          RUSTC_CACHEKEY: ${{ steps.rust-toolchain.outputs.cachekey }}
