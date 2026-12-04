@@ -78,13 +78,15 @@ jobs:
           path: docs/doc_build
           if-no-files-found: error
 
-      # `rspress preview` loads rspress.config.ts, which reads these build outputs.
+      # `rspress preview` loads rspress.config.ts, which reads these build outputs
+      # (ts-fsrs imports srs-kit at runtime).
       - name: Upload E2E dependencies
         uses: actions/upload-artifact@v7
         with:
           name: docs-e2e-deps
           path: |
             packages/fsrs/dist
+            packages/srs-kit/dist
             packages/binding/dist/fsrs-binding.wasip1*
           if-no-files-found: error
           retention-days: 1
