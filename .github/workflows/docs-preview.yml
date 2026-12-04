@@ -63,12 +63,6 @@ jobs:
           SPONSORKIT_GITHUB_TOKEN: ${{ secrets.SPONSORKIT_GITHUB_TOKEN }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Install Playwright browser
-        run: pnpm --filter @ts-fsrs/website exec playwright install --with-deps --only-shell chromium
-
-      - name: Test docs E2E
-        run: pnpm --filter @ts-fsrs/website test:e2e
-
       - name: Save preview metadata
         env:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
@@ -83,3 +77,49 @@ jobs:
           name: docs-preview
           path: docs/doc_build
           if-no-files-found: error
+
+      # `rspress preview` loads rspress.config.ts, which reads these build outputs.
+      - name: Upload E2E dependencies
+        uses: actions/upload-artifact@v7
+        with:
+          name: docs-e2e-deps
+          path: |
+            packages/fsrs/dist
+            packages/binding/dist/fsrs-binding.wasip1*
+          if-no-files-found: error
+          retention-days: 1
+
+  e2e:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Setup Node & pnpm
+        uses: ./.github/actions/setup-node-pnpm
+
+      - name: Download docs artifact
+        uses: actions/download-artifact@v8
+        with:
+          name: docs-preview
+          path: docs/doc_build
+
+      - name: Download E2E dependencies
+        uses: actions/download-artifact@v8
+        with:
+          name: docs-e2e-deps
+          path: packages
+
+      - name: Install Playwright browser
+        run: pnpm --filter @ts-fsrs/website exec playwright install --with-deps --only-shell chromium
+
+      - name: Test docs E2E
+        run: pnpm --filter @ts-fsrs/website test:e2e --shard=${{ matrix.shard }}/${{ strategy.job-total }}
