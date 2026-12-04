@@ -12,6 +12,9 @@
     ".github/workflows/**"
   ],
   "ui": "tui",
+  "remoteCache": {
+    "signature": true
+  },
   "tasks": {
     "build": {
       "dependsOn": ["^build"],

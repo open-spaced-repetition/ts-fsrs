@@ -36,13 +36,12 @@ on:
       - preview
 
 env:
-  TURBO_API: ${{ secrets.TURBO_API }}
   TURBO_TEAM: ${{ vars.TURBO_TEAM }}
-  TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
   TURBO_REMOTE_CACHE_SIGNATURE_KEY: ${{ secrets.TURBO_REMOTE_CACHE_SIGNATURE_KEY }}
 
 permissions:
   contents: read # to fetch code (actions/checkout)
+  id-token: write
 
 cache-mode: read
 
