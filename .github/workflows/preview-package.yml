@@ -64,6 +64,10 @@ jobs:
     if: |
       github.event_name == 'workflow_dispatch' ||
       (github.event_name == 'pull_request_review' && needs.check.outputs.has-permissions == 'true')
+    permissions:
+      contents: read
+      pull-requests: read
+      id-token: write
     uses: ./.github/workflows/build-napi.yml
     with:
       commit-sha: ${{ github.event_name == 'workflow_dispatch' && github.sha || needs.check.outputs.sha }}
@@ -73,6 +77,13 @@ jobs:
     needs:
       - check
       - build
+    permissions:
+      contents: read
+      pull-requests: read
+      id-token: write
+    env:
+      TURBO_TEAM: ${{ vars.TURBO_TEAM }}
+      TURBO_REMOTE_CACHE_SIGNATURE_KEY: ${{ secrets.TURBO_REMOTE_CACHE_SIGNATURE_KEY }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
