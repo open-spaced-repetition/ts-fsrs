@@ -1,64 +1,111 @@
 ---
 title: React Native and Expo
-description: Install ts-fsrs in a React Native or Expo app, what was tested on Hermes, when temporal-polyfill is needed, and where FSRS parameter training should run
+description: Install ts-fsrs in a React Native or Expo app, review a card from a button press, and store cards between sessions
 ---
 
 import { PackageManagerTabs } from '@rspress/core/theme'
 
 # React Native and Expo
 
-`ts-fsrs` schedules reviews in React Native apps that use the Hermes engine. This page covers installation, what has been tested, the Temporal polyfill, and where to train FSRS parameters.
+`ts-fsrs` runs in React Native and Expo apps on the Hermes engine with the same API as on the web.
 
 ## Installation
 
-Install the package in your app:
-
 <PackageManagerTabs command="install ts-fsrs" />
 
-In an Expo project you can also run `npx expo install ts-fsrs`. Metro resolves the package `exports` (including subpaths such as `ts-fsrs/models/fsrs-7`) with no extra Metro configuration.
+In an Expo project you can also run `npx expo install ts-fsrs`. No Metro configuration is needed.
 
-Then use the same API as on the web; start with the [Quick start](./quick-start).
+## Create the scheduler
 
-## What has been tested
+`DefaultScheduler` returns a promise, so create it once in its own module and share it across the app:
 
-The five runnable examples from this documentation were run unchanged in a React Native app and their results were compared with the documented outputs:
+```ts title="scheduler.ts"
+import { DefaultScheduler } from 'ts-fsrs'
 
-| Example | Result |
-| --- | --- |
-| [`DefaultScheduler`](./quick-start#start-with-defaultscheduler) | Matches |
-| [`defineScheduler`](./quick-start#create-a-scheduler) | Matches |
-| [Date Chrono](./chrono/date) | Matches |
-| [Numeric Chrono](./chrono/numeric) | Matches |
-| [Temporal Instant Chrono](./chrono/temporal-instant) | Matches, with `temporal-polyfill` |
+// Create the scheduler once and share it across the app.
+export const schedulerPromise = DefaultScheduler({ desiredRetention: 0.9 })
 
-Test setup: Expo SDK 58, React Native 0.88.1, Hermes, a Release build on the iOS simulator, `ts-fsrs` 6.0.1 and `temporal-polyfill` 1.0.9.
-
-Not covered by this test:
-
-- Android. The scheduler is plain JavaScript, so Hermes on Android is expected to behave the same, but it was not run.
-- Fuzzing. The examples run with `enableFuzz: false`. When fuzzing needs a card ID, it uses Web Crypto if the runtime provides it and falls back to `Math.random` otherwise.
-- The training binding, see [below](#training-fsrs-parameters).
-
-## Temporal and `temporal-polyfill`
-
-Hermes has no built-in `Temporal`. You need `temporal-polyfill` only when you use [`temporalInstantChrono`](./chrono/temporal-instant). The default Date chrono and the numeric chrono do not use `Temporal`.
-
-<PackageManagerTabs command="install temporal-polyfill" />
-
-Import the global entry point once, before the first scheduler is created, for example at the top of your app entry file:
-
-```ts
-import 'temporal-polyfill/global'
+export type Scheduler = Awaited<typeof schedulerPromise>
+export type Card = ReturnType<Scheduler['newCard']>
 ```
 
-It installs `Temporal` only when the runtime does not already have it.
+Create a card for each new item with `scheduler.newCard({ cardId, now: new Date() })`.
 
-:::note
-The test app imported `temporal-polyfill/global` once for all five examples, so the Date and numeric examples were not run without it. In the `ts-fsrs` source, only `temporalInstantChrono` uses `Temporal` at run time.
-:::
+## Review a card
+
+This component shows when a card is due and reviews it when the user presses a rating button:
+
+```tsx title="ReviewButtons.tsx"
+import { useEffect, useState } from 'react'
+import { Button, Text, View } from 'react-native'
+import { type Grade, Rating } from 'ts-fsrs'
+import { type Card, type Scheduler, schedulerPromise } from './scheduler'
+
+const buttons: [string, Grade][] = [
+  ['Again', Rating.Again],
+  ['Hard', Rating.Hard],
+  ['Good', Rating.Good],
+  ['Easy', Rating.Easy],
+]
+
+export function ReviewButtons({
+  card,
+  onReviewed,
+}: {
+  card: Card
+  onReviewed: (next: Card) => void
+}) {
+  const [scheduler, setScheduler] = useState<Scheduler>()
+
+  useEffect(() => {
+    schedulerPromise.then(setScheduler)
+  }, [])
+
+  if (!scheduler) return null
+
+  const review = (grade: Grade) => {
+    const result = scheduler.review({ card, grade, now: new Date() })
+    // Save result.card and result.revlog to your storage here.
+    onReviewed(result.card)
+  }
+
+  return (
+    <View>
+      <Text>Due: {card.dueAt.toLocaleString()}</Text>
+      {buttons.map(([title, grade]) => (
+        <Button key={title} title={title} onPress={() => review(grade)} />
+      ))}
+    </View>
+  )
+}
+```
+
+`review()` does not change the card you pass in. Keep the returned `result.card` and use it for the next review.
+
+## Store cards
+
+The scheduler does not save anything for you. Cards are plain objects, so you can store them in any storage, such as SQLite or AsyncStorage. If you store them as JSON, the `dueAt` and `lastReviewAt` dates come back as strings, and the scheduler rejects them. Convert them back to `Date` when you load a card:
+
+```ts title="scheduler.ts"
+// JSON turns Date fields into strings; turn them back before scheduling.
+export function cardFromJSON(json: string): Card {
+  const card = JSON.parse(json)
+  return {
+    ...card,
+    dueAt: new Date(card.dueAt),
+    lastReviewAt: card.lastReviewAt ? new Date(card.lastReviewAt) : null,
+  }
+}
+```
+
+## Temporal
+
+Hermes has no built-in `Temporal`. If you use [`temporalInstantChrono`](./chrono/temporal-instant), install `temporal-polyfill` and import `temporal-polyfill/global` once at the top of your app entry file. The default Date chrono does not need it.
 
 ## Training FSRS parameters
 
-For mobile apps, train FSRS parameters on your server with the [Optimizer](./optimizer) and send the resulting `weights` to the app. Scheduling then runs on the device with `DefaultScheduler({ weights })` or `defineScheduler`.
+Train parameters on your server with the [Optimizer](./optimizer) and send the resulting `weights` to the app, where `DefaultScheduler({ weights })` uses them. The training binding has not been tested in React Native.
 
-Training on the device makes sense when your app has no backend, or when review history must stay on the device for privacy or security reasons. The `wasip1` build of `@open-spaced-repetition/binding` is designed to run across platforms, but it has not been tested in a React Native app.
+:::note Compatibility
+The [Quick start](./quick-start) and [Chrono](./chrono/date) examples give the documented results on Expo SDK 58, React Native 0.88.1 and Hermes (iOS simulator, Release build) with `ts-fsrs` 6.0.1. Android was not tested.
+:::
