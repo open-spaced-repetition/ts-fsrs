@@ -122,7 +122,7 @@ export function collectPlaygroundDeclarations(
   )
   if (!existsSync(bindingDeclaration)) {
     throw new Error(
-      `Missing WASIP1 binding declaration: ${bindingDeclaration}. Run docs:prepare first.`
+      `Missing WASIP1 binding declaration: ${bindingDeclaration}. Run "pnpm docs:dev" or "pnpm docs:build" from the repository root; they build the binding first.`
     )
   }
 
