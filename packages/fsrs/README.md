@@ -169,7 +169,7 @@ You can keep your custom definition as a program-level preset and reuse it to cr
 
 - Full-stack demo: [ts-fsrs-demo](https://github.com/ishiko732/ts-fsrs-demo)
 - Other:
-  - [spaced](https://github.com/zsh-eng/spaced)
+  - [spaced2](https://github.com/zsh-eng/spaced2)
   - [Anki Search Stats Extended](https://github.com/Luc-Mcgrady/Anki-Search-Stats-Extended)
 
 ## Contributing

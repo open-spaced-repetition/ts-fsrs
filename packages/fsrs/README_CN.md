@@ -169,7 +169,7 @@ console.log(result.revlog)
 
 - 完整示例项目：[ts-fsrs-demo](https://github.com/ishiko732/ts-fsrs-demo)
 - 其他：
-  - [spaced](https://github.com/zsh-eng/spaced)
+  - [spaced2](https://github.com/zsh-eng/spaced2)
   - [Anki Search Stats Extended](https://github.com/Luc-Mcgrady/Anki-Search-Stats-Extended)
 
 ## 贡献
