@@ -1,0 +1,64 @@
+---
+title: React Native and Expo
+description: Install ts-fsrs in a React Native or Expo app, what was tested on Hermes, when temporal-polyfill is needed, and where FSRS parameter training should run
+---
+
+import { PackageManagerTabs } from '@rspress/core/theme'
+
+# React Native and Expo
+
+`ts-fsrs` schedules reviews in React Native apps that use the Hermes engine. This page covers installation, what has been tested, the Temporal polyfill, and where to train FSRS parameters.
+
+## Installation
+
+Install the package in your app:
+
+<PackageManagerTabs command="install ts-fsrs" />
+
+In an Expo project you can also run `npx expo install ts-fsrs`. Metro resolves the package `exports` (including subpaths such as `ts-fsrs/models/fsrs-7`) with no extra Metro configuration.
+
+Then use the same API as on the web; start with the [Quick start](./quick-start).
+
+## What has been tested
+
+The five runnable examples from this documentation were run unchanged in a React Native app and their results were compared with the documented outputs:
+
+| Example | Result |
+| --- | --- |
+| [`DefaultScheduler`](./quick-start#start-with-defaultscheduler) | Matches |
+| [`defineScheduler`](./quick-start#create-a-scheduler) | Matches |
+| [Date Chrono](./chrono/date) | Matches |
+| [Numeric Chrono](./chrono/numeric) | Matches |
+| [Temporal Instant Chrono](./chrono/temporal-instant) | Matches, with `temporal-polyfill` |
+
+Test setup: Expo SDK 58, React Native 0.88.1, Hermes, a Release build on the iOS simulator, `ts-fsrs` 6.0.1 and `temporal-polyfill` 1.0.9.
+
+Not covered by this test:
+
+- Android. The scheduler is plain JavaScript, so Hermes on Android is expected to behave the same, but it was not run.
+- Fuzzing. The examples run with `enableFuzz: false`. When fuzzing needs a card ID, it uses Web Crypto if the runtime provides it and falls back to `Math.random` otherwise.
+- The training binding, see [below](#training-fsrs-parameters).
+
+## Temporal and `temporal-polyfill`
+
+Hermes has no built-in `Temporal`. You need `temporal-polyfill` only when you use [`temporalInstantChrono`](./chrono/temporal-instant). The default Date chrono and the numeric chrono do not use `Temporal`.
+
+<PackageManagerTabs command="install temporal-polyfill" />
+
+Import the global entry point once, before the first scheduler is created, for example at the top of your app entry file:
+
+```ts
+import 'temporal-polyfill/global'
+```
+
+It installs `Temporal` only when the runtime does not already have it.
+
+:::note
+The test app imported `temporal-polyfill/global` once for all five examples, so the Date and numeric examples were not run without it. In the `ts-fsrs` source, only `temporalInstantChrono` uses `Temporal` at run time.
+:::
+
+## Training FSRS parameters
+
+For mobile apps, train FSRS parameters on your server with the [Optimizer](./optimizer) and send the resulting `weights` to the app. Scheduling then runs on the device with `DefaultScheduler({ weights })` or `defineScheduler`.
+
+Training on the device makes sense when your app has no backend, or when review history must stay on the device for privacy or security reasons. The `wasip1` build of `@open-spaced-repetition/binding` is designed to run across platforms, but it has not been tested in a React Native app.
