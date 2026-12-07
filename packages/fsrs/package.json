@@ -137,6 +137,7 @@
   ],
   "files": [
     "dist",
+    "!dist/**/*.map",
     "CHANGELOG.md",
     "README.md",
     "README_CN.md",
