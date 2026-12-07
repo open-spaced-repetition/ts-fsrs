@@ -1,10 +1,6 @@
-import type ts from 'typescript'
+import type { Project } from 'typescript/sync'
 
 declare global {
-  function getTypeDisplayService(): ts.LanguageService
-  function quickInfoAt(
-    service: ts.LanguageService,
-    rel: string,
-    marker: string
-  ): string
+  function getTypeDisplayService(): Project
+  function quickInfoAt(service: Project, rel: string, marker: string): string
 }
