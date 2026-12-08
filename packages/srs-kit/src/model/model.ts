@@ -31,15 +31,9 @@ export interface ModelStepInput<
   readonly retrievability?: number
 }
 
-/**
- * Added to `step` inputs and `forward` history items of a model that declares
- * `schema.reviewInput`.
- */
+/** `step` input and `forward` item part of a model with `schema.reviewInput`. */
 export interface ModelReviewInput<ReviewInput extends object = object> {
-  /**
-   * The parsed `schema.reviewInput` fields of this review. Frozen, and shared
-   * by every grade of one review, preview or interval query.
-   */
+  /** The parsed fields, frozen and shared by every grade of one call. */
   readonly reviewInput: Readonly<ReviewInput>
 }
 
@@ -105,9 +99,8 @@ type ModelCoreGrade<Env extends BlankModelCoreEnv> =
       ? G
       : Grade
 
-// Adds nothing unless the env declares `reviewInput`, keeping hovers unchanged.
-// An `any` env or review input accepts any input, so cores that require review
-// input stay assignable to `AnyModelCore` under strict function types.
+// Adds nothing without `reviewInput`, keeping hovers unchanged; `any` accepts
+// any input, keeping cores that require it assignable to `AnyModelCore`.
 type ModelCoreReviewInput<Env extends BlankModelCoreEnv> =
   IsAny<Env> extends true
     ? any
@@ -116,17 +109,6 @@ type ModelCoreReviewInput<Env extends BlankModelCoreEnv> =
         ? any
         : ModelReviewInput<ReviewInput>
       : unknown
-
-type ModelCoreForwardInput<Env extends BlankModelCoreEnv> =
-  IsAny<ModelCoreReviewInput<Env>> extends true
-    ? ModelForwardInput<Env['memoryState'], ModelCoreGrade<Env>, any>
-    : ModelCoreReviewInput<Env> extends ModelReviewInput<infer ReviewInput>
-      ? ModelForwardInput<
-          Env['memoryState'],
-          ModelCoreGrade<Env>,
-          ModelReview<ModelCoreGrade<Env>> & ModelReviewInput<ReviewInput>
-        >
-      : ModelForwardInput<Env['memoryState'], ModelCoreGrade<Env>>
 
 export interface ModelCore<Env extends BlankModelCoreEnv = BlankModelCoreEnv> {
   readonly config: ModelCoreConfig<Env>
@@ -145,7 +127,11 @@ export interface ModelCore<Env extends BlankModelCoreEnv = BlankModelCoreEnv> {
     elapsedDays: number
   ) => number
   readonly forward: (
-    input: ModelCoreForwardInput<Env>
+    input: ModelForwardInput<
+      Env['memoryState'],
+      ModelCoreGrade<Env>,
+      ModelReview<ModelCoreGrade<Env>> & ModelCoreReviewInput<Env>
+    >
   ) => ModelForwardResult<Env>
 }
 
@@ -161,14 +147,12 @@ export type BlankModelSchema = {
   readonly reviewInput?: AnyReviewInputSchema
 }
 
-type ModelReviewInputSchema<Schema extends BlankModelSchema> =
-  IsAny<Schema> extends true
-    ? AnyReviewInputSchema | undefined
-    : Schema extends {
-          readonly reviewInput: infer ReviewInput extends AnyReviewInputSchema
-        }
-      ? ReviewInput
-      : undefined
+// `any` infers the `AnyReviewInputSchema` bound.
+type ModelReviewInputSchema<Schema extends BlankModelSchema> = Schema extends {
+  readonly reviewInput: infer ReviewInput extends AnyReviewInputSchema
+}
+  ? ReviewInput
+  : undefined
 
 export interface ModelSchema<
   Schema extends BlankModelSchema = BlankModelSchema,
@@ -176,9 +160,8 @@ export interface ModelSchema<
   readonly config: Schema['config']
   readonly memoryState: Schema['memoryState']
   /**
-   * Extra fields read from `review`, `preview` and `nextInterval` inputs and
-   * forward history items, next to the card and grade, and passed to `step` as
-   * `reviewInput`. They are never stored on the card or revlog.
+   * Extra fields read next to the card and grade of scheduler inputs and
+   * passed to `step` as `reviewInput`; never stored on the card or revlog.
    */
   readonly reviewInput?: ModelReviewInputSchema<Schema>
 }
@@ -209,9 +192,8 @@ export type ModelCreate<
     >
   : never
 
-// `Model` passes its env as `Schema`, so a declared `forwardResult`, `grade`
-// or `reviewInput` carries over. Omitted keys add nothing, keeping hovers
-// unchanged.
+// `Model` passes its env as `Schema`, so a declared `forwardResult` or
+// `grade` carries over. Omitted keys add nothing, keeping hovers unchanged.
 type ModelCreateEnvExtras<Schema> =
   IsAny<Schema> extends true
     ? { readonly grade: any; readonly reviewInput: any }
@@ -299,9 +281,8 @@ type DefinedModelRatingsEnv<Scale extends RatingScale> =
 
 /**
  * The env of a `defineModel` result. A custom scale contributes its grade and
- * rating values, and a review input schema its `reviewInput`; default
- * `forwardResult`, ratings and an omitted review input add nothing, so hovers
- * and declarations stay unchanged.
+ * rating values; default `forwardResult` and ratings are omitted so hovers and
+ * declarations stay unchanged.
  */
 type DefinedModelEnv<
   Name extends string | symbol,

@@ -12,9 +12,7 @@ import {
   type ParsedReviewInput,
   parsedCardMemoryStateSymbol,
   parsedModelConfigSymbol,
-  parsedModelReviewInputSymbol,
-  parsedScopedReviewInputSymbol,
-  type ScopedReviewInput,
+  reviewInputOutputsSymbol,
 } from '@/scheduler/scheduler-schema.js'
 import { getAttachedValue } from '@/schema/attached-value.js'
 import type {
@@ -73,6 +71,7 @@ interface PreparedReview<Env extends BlankSchedulerEnv> {
   readonly memoryState: Record<string, unknown>
   readonly retrievability: number
   readonly candidate: ReviewCandidateContext<number>
+  readonly fields: ParsedReviewInput | undefined
 }
 
 type ReviewResultDraft<Env extends BlankSchedulerEnv> = {
@@ -145,33 +144,12 @@ type ScopableContext = {
 const DEFAULT_DESIRED_RETENTION = 0.9
 const FORWARD_PREPARE_OPTIONS = { freezeCard: false } as const
 
-/** A view of `ctx` with its own `input`; `scheduledDays` stays shared. */
-function withInput<Context extends ScopableContext>(
-  ctx: Context,
-  input: Context['input']
-): Context {
-  return Object.defineProperty(
-    Object.assign({}, ctx, { input }),
-    'scheduledDays',
-    {
-      get: () => ctx.scheduledDays,
-      set: (value: number | undefined) => {
-        ctx.scheduledDays = value
-      },
-      enumerable: true,
-    }
-  )
-}
-
 class ReviewInput<Env extends BlankSchedulerEnv>
   implements ReviewInputContext<Env>
 {
   readonly #input: ReviewInputContext<Env>
 
-  constructor(
-    input: ReviewInputContext<Env>,
-    fields: ParsedReviewInput | undefined
-  ) {
+  constructor(input: ReviewInputContext<Env>, fields?: ParsedReviewInput) {
     this.#input = input
     // Review input fields sit next to card, grade and now, read-only.
     for (const key in fields) {
@@ -245,7 +223,6 @@ export class BaseScheduler<
     | RollbackRuntimeHandler<Env>
     | undefined
   )[]
-  private readonly reviewInputSchema: AnySchema | undefined
   // Each middleware's `schema.reviewInput`, aligned with the handler lists.
   private readonly nextIntervalInputSchemas: readonly (AnySchema | undefined)[]
   private readonly reviewIntervalInputSchemas: readonly (
@@ -265,7 +242,6 @@ export class BaseScheduler<
     this.schedulerDefinition = Object.freeze({ model, chrono })
     this.ratings = (ratings ?? defaultSchedulerRatings) as typeof this.ratings
     this.schema = schema
-    this.reviewInputSchema = schema.reviewInput as AnySchema | undefined
     this.defaultValue = defaultValue
 
     const config = parse(schema.config, ctx.config)
@@ -362,7 +338,7 @@ export class BaseScheduler<
     const gradeSchema = this.ratings.gradeSchema
     const ratings = new Array<number>(history.length)
     const fieldsByReview =
-      this.reviewInputSchema === undefined
+      this.schema.reviewInput === undefined
         ? undefined
         : new Array<ParsedReviewInput | undefined>(history.length)
     for (let index = 0; index < history.length; index++) {
@@ -394,7 +370,7 @@ export class BaseScheduler<
         FORWARD_PREPARE_OPTIONS
       )
       const result = this.parseReviewResult(
-        this.runReview(prepared, ratings[index], now, fields)
+        this.runReview(prepared, ratings[index], now)
       )
 
       results[index] = result
@@ -506,7 +482,7 @@ export class BaseScheduler<
     const now = this.parseNow(input.now)
     const fields = this.parseReviewInput(input)
     const prepared = this.prepareReview(inputCard, now, fields)
-    return this.parseReviewResult(this.runReview(prepared, grade, now, fields))
+    return this.parseReviewResult(this.runReview(prepared, grade, now))
   }
 
   preview = ((input: {
@@ -521,7 +497,7 @@ export class BaseScheduler<
 
     return createLazyIterable(this.ratings.preview, (grade) => {
       const { card, revlog } = this.parseReviewResult(
-        this.runReview(prepared, grade, now, fields)
+        this.runReview(prepared, grade, now)
       )
       return {
         grade,
@@ -566,19 +542,14 @@ export class BaseScheduler<
     ) as SchedulerCoreEnv<Env>['card']['output']
   }
 
-  /** Parses the review input fields of a scheduler input, if any are declared. */
   private parseReviewInput(input: object): ParsedReviewInput | undefined {
-    const schema = this.reviewInputSchema
-    return schema === undefined
-      ? undefined
-      : (parse(schema, input) as ParsedReviewInput)
+    const schema = this.schema.reviewInput as AnySchema | undefined
+    return schema && (parse(schema, input) as ParsedReviewInput)
   }
 
   /**
-   * Gives the handlers of a middleware whose `schema.reviewInput` output
-   * differs from the merged fields a view of `ctx` whose `input` carries only
-   * that output next to the core fields, as their types say. Other handlers
-   * share `ctx`.
+   * With several review input schemas, the handlers of a middleware with its
+   * own schema read only that schema's output next to the core fields.
    */
   private scopeHandlers<Context extends ScopableContext>(
     handlers: readonly (MiddlewareRuntimeHandler<Context> | undefined)[],
@@ -587,27 +558,31 @@ export class BaseScheduler<
     fields: ParsedReviewInput | undefined,
     createInput: (fields: ParsedReviewInput) => Context['input']
   ): readonly (MiddlewareRuntimeHandler<Context> | undefined)[] {
-    const scoped =
-      fields &&
-      getAttachedValue<typeof parsedScopedReviewInputSymbol, ScopedReviewInput>(
-        fields,
-        parsedScopedReviewInputSymbol
-      )
-    if (scoped === undefined) return handlers
+    const outputs = fields?.[reviewInputOutputsSymbol]
+    if (outputs === undefined) return handlers
 
+    // One view of `ctx` per schema output; `scheduledDays` stays shared.
     const views = new Map<ParsedReviewInput, Context>()
     return handlers.map((handler, index) => {
-      const schema = schemas[index]
-      const scopedFields = schema && scoped.get(schema)
-      if (handler === undefined || scopedFields === undefined) return handler
-
-      let view = views.get(scopedFields)
+      const own = outputs.get(schemas[index])
+      if (handler === undefined || own === undefined) return handler
+      let view = views.get(own)
       if (view === undefined) {
-        view = withInput(ctx, createInput(scopedFields))
-        views.set(scopedFields, view)
+        view = Object.defineProperty(
+          Object.assign({}, ctx, { input: createInput(own) }),
+          'scheduledDays',
+          {
+            get: () => ctx.scheduledDays,
+            set: (value: number | undefined) => {
+              ctx.scheduledDays = value
+            },
+            enumerable: true,
+          }
+        )
+        views.set(own, view)
       }
-      const scopedCtx = view
-      return (_ctx, next) => handler(scopedCtx, next)
+      const scoped = view
+      return (_ctx, next) => handler(scoped, next)
     })
   }
 
@@ -665,6 +640,7 @@ export class BaseScheduler<
         fields,
         retrievability
       ),
+      fields,
     }
   }
 
@@ -683,13 +659,12 @@ export class BaseScheduler<
       Readonly<Record<string, unknown>>,
       number
     >()
-    // Only a model that declares `schema.reviewInput` receives `reviewInput`.
+    // Only a model that declares `schema.reviewInput` reads its own fields.
+    const modelSchema = this.schedulerDefinition.model.schema.reviewInput
     const reviewInput =
       fields &&
-      getAttachedValue<typeof parsedModelReviewInputSymbol, ParsedReviewInput>(
-        fields,
-        parsedModelReviewInputSymbol
-      )
+      modelSchema &&
+      (fields[reviewInputOutputsSymbol]?.get(modelSchema) ?? fields)
     const step = (grade: number): Record<string, unknown> => {
       let nextMemoryState = memoryStateByGrade.get(grade)
       if (nextMemoryState === undefined) {
@@ -750,9 +725,9 @@ export class BaseScheduler<
   private runReview(
     prepared: PreparedReview<Env>,
     grade: number,
-    now: SchedulerCoreEnv<Env>['chrono'],
-    fields: ParsedReviewInput | undefined
+    now: SchedulerCoreEnv<Env>['chrono']
   ): ReviewResultDraft<Env> {
+    const { fields } = prepared
     const input = { card: prepared.card, grade, now }
     const ctx: ReviewMiddlewareOperationContext<Env> = {
       instance: this,

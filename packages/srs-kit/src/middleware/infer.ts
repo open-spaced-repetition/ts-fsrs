@@ -57,19 +57,15 @@ export type MiddlewareReviewInputOf<
   Mode extends 'input' | 'output' = 'output',
 > = MiddlewareSchemaResolveOf<Env, 'reviewInput', AnyObjectSchema, Mode>
 
-/**
- * The declared review input fields on `ctx.input`; adds nothing when the
- * middleware declares none.
- */
+/** Declared review input fields on `ctx.input`; none or `any` add nothing. */
 export type MiddlewareContextReviewInput<Env extends MiddlewareEnv> =
-  ContextReviewInputFields<MiddlewareReviewInputOf<Env>>
-
-// `any` and field-less outputs add nothing to `ctx.input`.
-type ContextReviewInputFields<Fields> = [keyof Fields] extends [never]
-  ? unknown
-  : IsAny<Fields> extends true
-    ? unknown
-    : Readonly<Fields>
+  MiddlewareReviewInputOf<Env> extends infer Fields
+    ? [keyof Fields] extends [never]
+      ? unknown
+      : IsAny<Fields> extends true
+        ? unknown
+        : Readonly<Fields>
+    : never
 
 export type MiddlewareRuntimeConfig = Readonly<Record<PropertyKey, unknown>>
 

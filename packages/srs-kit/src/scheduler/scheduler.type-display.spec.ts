@@ -297,10 +297,11 @@ const sixGradePreview = sixGradeCore.preview({
   now: 0,
 })
 
-const historyReview = defineScheduler({
+const historyCore = defineScheduler({
   model: SM2SixGradeHistoryModel,
   chrono: numericChrono,
-}).create({ config: { weights: SM2_SIX_GRADE_DEFAULT_WEIGHTS } }).review
+}).create({ config: { weights: SM2_SIX_GRADE_DEFAULT_WEIGHTS } })
+type HistoryReviewInput = Parameters<typeof historyCore.review>[0]
 
 const SELF = 'src/scheduler/scheduler.type-display.spec.ts'
 
@@ -1092,8 +1093,8 @@ ${use}`
   // Queried last so its types cannot reorder the hovers above.
   it('flattens review input fields next to the card and grade', () => {
     expect(
-      quickInfoAt(service, SELF, 'historyReview')
-    ).toBe(`const historyReview: (input: {
+      quickInfoAt(service, SELF, 'HistoryReviewInput')
+    ).toBe(`type HistoryReviewInput = {
     readonly card: {
         readonly interval: number;
         readonly easeFactor: number;
@@ -1104,22 +1105,6 @@ ${use}`
     readonly grade: 0 | 1 | 2 | 3 | 4 | 5;
     readonly now?: number | undefined;
     readonly history: ReviewHistory;
-}) => {
-    card: {
-        interval: number;
-        easeFactor: number;
-        reviewStep: number;
-        state: State;
-        scheduleStatus: "new" | "learning" | "review";
-    };
-    revlog: {
-        interval: number;
-        easeFactor: number;
-        reviewStep: number;
-        state: State;
-        scheduleStatus: "new" | "learning" | "review";
-        rating: 0 | 1 | 2 | 3 | 4 | 5;
-    };
 }`)
   })
 }, 60_000)
