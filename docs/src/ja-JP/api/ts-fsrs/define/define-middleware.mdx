@@ -3,6 +3,9 @@ title: defineMiddleware
 description: defineMiddleware のリファレンス——schema を拡張し、スケジューラコアの周囲でハンドラを実行する
 ---
 
+import RunCode from '../../../../components/RunCode'
+import reviewInputCode from '@/snippets/run-code/api/ts-fsrs/review-input.ts?raw'
+
 # defineMiddleware
 
 **インポート：** `import { defineMiddleware } from 'ts-fsrs'`
@@ -19,11 +22,23 @@ defineMiddleware(definition): Middleware
 | --- | --- |
 | `name` | 必須。 |
 | `schema.config` / `card` / `revlog` / `cardInitInput` | フィールドを宣言し検証します。 |
+| `schema.reviewInput` | 省略可能。レビューごとの追加登録入力フィールドを宣言します（予約済みコアキー `card`・`grade`・`now`・`desiredRetention`・`rating`・`reviewTime`・`elapsedDays` は定義不可）。パース結果は `handlers.review` と `handlers.nextInterval` の `ctx.input` に読み取り専用で公開されます（`handlers.rollback` の `ctx.input` は `{ card, revlog }` のみ）。カードや revlog には自動保存されません。 |
 | `scheduleStatus` | `['buried']` など、受け入れる追加の状態を宣言します。 |
 | `handlers.nextInterval` | 復習と `scheduler.nextInterval()` の直接呼び出しで間隔ポリシーを実行します。`next()` の前に `ctx.candidate.desiredRetention[ctx.input.grade]`、または後に `ctx.scheduledDays` を調整します。 |
 | `defaultValue.card` | カードの作成時や forget 時にフィールドを提供します。 |
 | `handlers.review` / `handlers.rollback` | `next()` の周囲で実行し、`ctx.result` を更新します。 |
 
 **登録** — `.use(...)` でスケジューラ定義に追加します。組み込みポリシーは `ts-fsrs/middlewares` とルートからエクスポートされます。
+
+## レビューごとの追加登録入力（`schema.reviewInput`）
+
+`schema.reviewInput` を宣言すると、`handlers.review` と `handlers.nextInterval` の `ctx.input` から一時的なレビュー入力フィールドを読み取れます。
+
+```ts twoslash file="../../../../snippets/run-code/api/ts-fsrs/review-input.ts"
+```
+
+<RunCode code={reviewInputCode} />
+
+`boostMiddleware` は `handlers.nextInterval` で `ctx.input.boost` を読み取り、`review`（`2026-01-03T00:00:00.000Z`）と単独の `nextInterval`（`2`）のどちらでも `1` 日の基本間隔を `2` 倍にします。
 
 **参照** — [組み込みポリシーガイド](../../../guide/middleware/built-in)、[ミドルウェア概要](../../../guide/middleware) と [ライフサイクル](../../../guide/middleware/lifecycle)（ハンドラの順序、rollback）。
