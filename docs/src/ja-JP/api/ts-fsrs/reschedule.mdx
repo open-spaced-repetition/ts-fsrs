@@ -50,17 +50,17 @@ const result = reschedule.reschedule({ history, initialCard: card })
 
 ## レビューごとの追加登録入力（`reviewInput`）
 
-スケジューラのモデルまたはミドルウェアが `schema.reviewInput` を宣言している場合、`replay` と `reschedule` で各 `history` 項目に必要なフィールドが異なります：
+スケジューラのモデルまたはミドルウェアが `schema.reviewInput` を宣言している場合、`replay` と `reschedule` で各**非手動** `history` 項目を検証するスキーマが異なります（手動評価の項目は `reviewInput` のパース前に除外されます）：
 
-- `replay({ history, initialState? })` は `scheduler.model.forward` のみを実行するため、各履歴項目には `model.schema.reviewInput` で宣言されたフィールドのみが必要で、ミドルウェアの `reviewInput` フィールドは不要かつ読み取られません。
-- `reschedule({ history, initialCard? })` は `scheduler.forward` を実行するため、各履歴項目にはモデルとすべてのミドルウェアが宣言した `reviewInput` フィールドを含める必要があります。
+- `replay({ history, initialState? })` は `scheduler.model.forward` のみを実行するため、各非手動項目は `model.schema.reviewInput` のみで検証されます（そのスキーマで必須のフィールドのみ必要）。ミドルウェアの `reviewInput` フィールドは読み取られません。
+- `reschedule({ history, initialCard? })` は `scheduler.forward` を実行するため、各非手動項目はモデルとすべてのミドルウェアが宣言した `reviewInput` スキーマで検証されます（下の例でデフォルト `1` を持つ `boost` のように、スキーマ側で省略可能またはデフォルト値がある場合を除き必須です）。
 
 ```ts twoslash file="../../../snippets/run-code/api/ts-fsrs/review-input.ts"
 ```
 
 <RunCode code={reviewInputCode} />
 
-上の例では、`replay` は `hintUsed` のみを渡し（`replayStability: 1`）、`reschedule` は `hintUsed` と `boost` の両方を渡しています（`rescheduleDue: "2026-01-03T00:00:00.000Z"`）。
+上の例では、`replay` は `hintUsed` のみを渡し（`replayStability: 1`）、`reschedule` は `hintUsed` と `boost: 2` を渡しています（`rescheduleDue: "2026-01-03T00:00:00.000Z"`）。
 
 モデルの `forward` が状態の配列ではなくパックされた typed array（例：レビューごとに固定幅の行を 1 行持つ `Float64Array`）を返す場合、`memoryStates` はそのバッファそのもの、`memoryState` は最終行の `subarray` ビューとなり、同じバッファを共有します。パックされたモデル、スケジューラ、`Reschedule` は同じパッケージから構築してください（例：すべて `ts-fsrs` から）。パッケージの混在はサポートされません。
 
