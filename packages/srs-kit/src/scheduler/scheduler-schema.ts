@@ -16,6 +16,7 @@ import {
   type SRSSchema,
   type StandardSchemaV1,
 } from '@/schema/index.js'
+import { reviewInputCoreKeys } from '@/schema/review-input.js'
 import { validateSync } from '@/schema/validate-sync.js'
 import type {
   SchedulerCoreFields,
@@ -25,6 +26,33 @@ import type { SchedulerSchema } from './scheduler.js'
 
 export const parsedModelConfigSymbol = Symbol('parsedModelConfig')
 export const parsedCardMemoryStateSymbol = Symbol('parsedCardMemoryState')
+export const parsedModelReviewInputSymbol = Symbol('parsedModelReviewInput')
+export const parsedScopedReviewInputSymbol = Symbol('parsedScopedReviewInput')
+
+/** Parsed review input fields, frozen, as exposed on `ctx.input`. */
+export type ParsedReviewInput = Readonly<Record<string, unknown>>
+
+/**
+ * Per middleware schema whose own output differs from the merged fields: the
+ * fields that schema returned, alone, as its handlers read them.
+ */
+export type ScopedReviewInput = ReadonlyMap<AnySchema, ParsedReviewInput>
+
+/**
+ * Whether the merged `fields`, which hold every key of `output`, hold no other
+ * key and the same values.
+ */
+function holdsOnlyFields(
+  fields: Record<string, unknown>,
+  output: object
+): boolean {
+  const own = output as Record<string, unknown>
+  const keys = Object.keys(own)
+  return (
+    keys.length === Object.keys(fields).length &&
+    keys.every((key) => Object.is(fields[key], own[key]))
+  )
+}
 
 export function createSchedulerSchema(ctx: {
   readonly model: AnyModel
@@ -43,12 +71,25 @@ export function createSchedulerSchema(ctx: {
   const middlewareCardInitInputSchemas: AnySchema[] = []
   const middlewareCardSchemas: AnySchema[] = []
   const middlewareRevlogSchemas: AnySchema[] = []
+  // The model schema, then each middleware schema. A reused schema runs once,
+  // at its last registration, so later registrations win as chained `use()`
+  // types say.
+  const modelReviewInputSchema = model.schema.reviewInput
+  const reviewInputSchemas = new Set<AnySchema>()
+  if (modelReviewInputSchema) reviewInputSchemas.add(modelReviewInputSchema)
+  let middlewareUsesModelSchema = false
   for (const middleware of middlewares) {
     const schema = middleware.schema
     if (!schema) continue
     if (schema.config) middlewareConfigSchemas.push(schema.config)
     if (schema.cardInitInput) {
       middlewareCardInitInputSchemas.push(schema.cardInitInput)
+    }
+    if (schema.reviewInput) {
+      if (schema.reviewInput === modelReviewInputSchema)
+        middlewareUsesModelSchema = true
+      reviewInputSchemas.delete(schema.reviewInput)
+      reviewInputSchemas.add(schema.reviewInput)
     }
     if (schema.card) middlewareCardSchemas.push(schema.card)
     if (schema.revlog) middlewareRevlogSchemas.push(schema.revlog)
@@ -169,6 +210,67 @@ export function createSchedulerSchema(ctx: {
     }
   })
 
+  // Receives the whole review, preview or nextInterval input or forward
+  // history item; each schema returns only its own fields, and a later one
+  // replaces only the keys it returns. The model's own output is attached
+  // separately for `step`, and so is each middleware schema output that
+  // differs from the merged fields, for its handlers: a key it declares but
+  // leaves out must not show another schema's value there.
+  const reviewInput =
+    reviewInputSchemas.size === 0
+      ? undefined
+      : defineSchema<unknown, ParsedReviewInput>((value) => {
+          if (!isObject(value)) {
+            return { issues: [{ message: 'Expected review input object' }] }
+          }
+
+          const fields: Record<string, unknown> = {}
+          const outputs: object[] = []
+          for (const schema of reviewInputSchemas) {
+            const result = validateSync(schema, value)
+            if (result.issues) return result
+            outputs.push(result.value as object)
+            assignObjectFields(fields, result.value)
+          }
+          for (const key of reviewInputCoreKeys) {
+            if (Object.hasOwn(fields, key)) {
+              return {
+                issues: [{ message: `Review input cannot define ${key}` }],
+              }
+            }
+          }
+
+          let scoped: Map<AnySchema, ParsedReviewInput> | undefined
+          let index = 0
+          for (const schema of reviewInputSchemas) {
+            const output = outputs[index++]
+            const isModelSchema = schema === modelReviewInputSchema
+            const isScoped =
+              (!isModelSchema || middlewareUsesModelSchema) &&
+              !holdsOnlyFields(fields, output)
+            if (!isModelSchema && !isScoped) continue
+
+            const ownFields: Record<string, unknown> = {}
+            assignObjectFields(ownFields, output)
+            Object.freeze(ownFields)
+            if (isModelSchema) {
+              rememberAttachedValue(
+                fields,
+                parsedModelReviewInputSymbol,
+                ownFields
+              )
+            }
+            if (isScoped) {
+              scoped ??= new Map()
+              scoped.set(schema, ownFields)
+            }
+          }
+          if (scoped) {
+            rememberAttachedValue(fields, parsedScopedReviewInputSymbol, scoped)
+          }
+          return { value: Object.freeze(fields) }
+        })
+
   const card = defineSchema<unknown, Record<string, unknown>>((value) => {
     if (!isObject(value)) {
       return { issues: [{ message: 'Expected card object' }] }
@@ -245,6 +347,7 @@ export function createSchedulerSchema(ctx: {
   return {
     config,
     cardInitInput,
+    reviewInput,
     card,
     revlog,
     scheduleStatus: scheduleStatusSchema,

@@ -10,6 +10,7 @@ import type {
   Assign,
   EmptyPart,
   IntersectAssign,
+  IsAny,
   Mutable,
   Prettify,
   SchemaInput,
@@ -20,6 +21,7 @@ import type { Middleware } from './middleware.js'
 export type MiddlewareEnv = {
   readonly config?: AnySchema
   readonly cardInitInput?: AnyObjectSchema
+  readonly reviewInput?: AnyObjectSchema
   readonly card?: AnyObjectSchema
   readonly revlog?: AnyObjectSchema
   readonly scheduleStatus?: string
@@ -49,6 +51,25 @@ export type MiddlewareCardInitInputOf<
   Env extends MiddlewareEnv,
   Mode extends 'input' | 'output' = 'output',
 > = MiddlewareSchemaResolveOf<Env, 'cardInitInput', AnyObjectSchema, Mode>
+
+export type MiddlewareReviewInputOf<
+  Env extends MiddlewareEnv,
+  Mode extends 'input' | 'output' = 'output',
+> = MiddlewareSchemaResolveOf<Env, 'reviewInput', AnyObjectSchema, Mode>
+
+/**
+ * The declared review input fields on `ctx.input`; adds nothing when the
+ * middleware declares none.
+ */
+export type MiddlewareContextReviewInput<Env extends MiddlewareEnv> =
+  ContextReviewInputFields<MiddlewareReviewInputOf<Env>>
+
+// `any` and field-less outputs add nothing to `ctx.input`.
+type ContextReviewInputFields<Fields> = [keyof Fields] extends [never]
+  ? unknown
+  : IsAny<Fields> extends true
+    ? unknown
+    : Readonly<Fields>
 
 export type MiddlewareRuntimeConfig = Readonly<Record<PropertyKey, unknown>>
 
@@ -113,6 +134,14 @@ export type MiddlewareCardInitInputResolveOf<
 > =
   TMiddleware extends Middleware<any, infer Env>
     ? MiddlewareCardInitInputOf<Env, Mode>
+    : never
+
+export type MiddlewareReviewInputResolveOf<
+  TMiddleware,
+  Mode extends 'input' | 'output' = 'output',
+> =
+  TMiddleware extends Middleware<any, infer Env>
+    ? MiddlewareReviewInputOf<Env, Mode>
     : never
 
 export type MiddlewareConfigResolveOf<
