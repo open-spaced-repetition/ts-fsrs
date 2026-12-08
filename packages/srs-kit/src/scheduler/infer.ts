@@ -10,6 +10,7 @@ import type {
   AnyMiddleware,
   MiddlewareCardInitInputResolveOf,
   MiddlewareCardOf,
+  MiddlewareReviewInputResolveOf,
   MiddlewareRevlogOf,
   MiddlewareStatusOf,
 } from '@/middleware/index.js'
@@ -26,6 +27,8 @@ import type {
   AnySchema,
   Assign,
   AssignFields,
+  EmptyPart,
+  FlattenObject,
   HasSchema,
   IsAny,
   MergeAllObjects,
@@ -161,6 +164,148 @@ type ExtendSchedulerCardInitSchema<
       }>
     : Env['cardInitInput']
 
+// ==========
+// Review input
+// ==========
+
+type ModelReviewInputFields<
+  M extends AnyModel,
+  Mode extends 'input' | 'output',
+> =
+  IsAny<M> extends true
+    ? EmptyPart
+    : M extends Model<infer Env>
+      ? Env extends { readonly reviewInput: infer Schema extends AnySchema }
+        ? Mode extends 'input'
+          ? SchemaInput<Schema>
+          : SchemaOutput<Schema>
+        : EmptyPart
+      : EmptyPart
+
+// Every schema validates the same raw input, so the input fields intersect: a
+// key shared by several schemas takes all of their input types, and stays
+// optional only when each of them allows it. Inferring one parameter per
+// schema keeps a schema's own union or `unknown` input whole.
+type ReviewInputParam<Input> = (input: Input) => void
+
+type IntersectReviewInputs<Params> = [Params] extends [
+  ReviewInputParam<infer Input>,
+]
+  ? Input
+  : never
+
+type MiddlewareReviewInputParam<MW> = MW extends unknown
+  ? ReviewInputParam<MiddlewareReviewInputResolveOf<MW, 'input'>>
+  : never
+
+type RequiredReviewInputKey<Fields> = {
+  [Key in keyof Fields]-?: EmptyPart extends Pick<Fields, Key> ? never : Key
+}[keyof Fields]
+
+// Output fields merge in registration order, as the runtime does: a later
+// schema replaces the value of a key only when it returns that key. So a key
+// it may leave out keeps the earlier value type next to its own, which also
+// covers an explicit `undefined`.
+type AssignReviewInputOutput<Left, Right> = FlattenObject<
+  {
+    [Key in keyof Left as Key extends RequiredReviewInputKey<Right>
+      ? never
+      : Key]: Key extends keyof Right ? Left[Key] | Right[Key] : Left[Key]
+  } & {
+    [Key in keyof Right as Key extends RequiredReviewInputKey<Right>
+      ? Key
+      : Key extends keyof Left
+        ? never
+        : Key]: Right[Key]
+  }
+>
+
+// A tuple merges in order. An array of unknown order and length may leave out
+// any key, so its fields count as optional.
+type MiddlewareReviewInputOutput<
+  MWs extends readonly AnyMiddleware[],
+  Left = EmptyPart,
+> = MWs extends readonly [
+  infer MW,
+  ...infer Rest extends readonly AnyMiddleware[],
+]
+  ? MiddlewareReviewInputOutput<
+      Rest,
+      AssignReviewInputOutput<Left, MiddlewareReviewInputResolveOf<MW>>
+    >
+  : MWs extends readonly []
+    ? Left
+    : AssignReviewInputOutput<
+        Left,
+        Partial<
+          MergePart<
+            MergeAllObjects<MiddlewareReviewInputResolveOf<MWs[number]>>
+          >
+        >
+      >
+
+type MiddlewareReviewInputFields<MWs extends readonly AnyMiddleware[]> =
+  IntersectReviewInputs<MiddlewareReviewInputParam<MWs[number]>>
+
+type SchedulerReviewInputFields<
+  M extends AnyModel,
+  MWs extends readonly AnyMiddleware[],
+  Mode extends 'input' | 'output',
+> = Mode extends 'input'
+  ? IntersectReviewInputs<
+      | ReviewInputParam<ModelReviewInputFields<M, 'input'>>
+      | MiddlewareReviewInputParam<MWs[number]>
+    >
+  : MiddlewareReviewInputOutput<MWs, ModelReviewInputFields<M, 'output'>>
+
+/** `reviewInput` of a scheduler env; adds nothing when no schema has fields. */
+type SchedulerReviewInputEnvFor<
+  M extends AnyModel,
+  MWs extends readonly AnyMiddleware[],
+> =
+  HasAddedKeys<
+    SchedulerReviewInputFields<M, MWs, 'input'>,
+    SchedulerReviewInputFields<M, MWs, 'output'>
+  > extends true
+    ? {
+        readonly reviewInput: SRSSchema<{
+          input: Prettify<SchedulerReviewInputFields<M, MWs, 'input'>>
+          output: Prettify<SchedulerReviewInputFields<M, MWs, 'output'>>
+        }>
+      }
+    : unknown
+
+type EnvReviewInputFields<
+  Env extends BlankSchedulerEnv,
+  Mode extends 'input' | 'output',
+> = [Env] extends [{ readonly reviewInput: infer Schema extends AnySchema }]
+  ? EnvSchemaOf<Schema, Mode>
+  : EmptyPart
+
+type ExtendSchedulerReviewInputEnv<
+  Env extends BlankSchedulerEnv,
+  AddedMWs extends readonly AnyMiddleware[],
+> =
+  HasAddedKeys<
+    MiddlewareReviewInputFields<AddedMWs>,
+    MiddlewareReviewInputOutput<AddedMWs>
+  > extends true
+    ? {
+        readonly reviewInput: SRSSchema<{
+          input: FlattenObject<
+            EnvReviewInputFields<Env, 'input'> &
+              MiddlewareReviewInputFields<AddedMWs>
+          >
+          output: AssignReviewInputOutput<
+            EnvReviewInputFields<Env, 'output'>,
+            MiddlewareReviewInputOutput<AddedMWs>
+          >
+        }>
+      }
+    : [Env] extends [{ readonly reviewInput: infer Schema }]
+      ? { readonly reviewInput: Schema }
+      : unknown
+
 type SchedulerObjectKey = 'card' | 'revlog'
 
 type MiddlewareObjectFields<
@@ -295,7 +440,8 @@ export type SchedulerEnvFor<
     >
     output: Prettify<SchedulerRevlogFields<M, C, MWs>>
   }>
-} & SchedulerRatingsEnvFor<M, PreviewGrade>
+} & SchedulerRatingsEnvFor<M, PreviewGrade> &
+  SchedulerReviewInputEnvFor<M, MWs>
 
 export type ExtendSchedulerEnv<
   Env extends BlankSchedulerEnv,
@@ -315,7 +461,8 @@ export type ExtendSchedulerEnv<
     input: ExtendSchedulerObject<Env, AddedMWs, 'revlog', 'input'>
     output: ExtendSchedulerObject<Env, AddedMWs, 'revlog', 'output'>
   }>
-} & CarrySchedulerRatingsEnv<Env>
+} & CarrySchedulerRatingsEnv<Env> &
+  ExtendSchedulerReviewInputEnv<Env, AddedMWs>
 
 export type SchedulerCardOf<T extends HasSchema<'card'>> = SchemaOutputOf<
   T,
@@ -324,6 +471,10 @@ export type SchedulerCardOf<T extends HasSchema<'card'>> = SchemaOutputOf<
 
 export type SchedulerCardInitInputOf<T extends HasSchema<'cardInitInput'>> =
   SchemaInputOf<T, 'cardInitInput'>
+
+/** Review input fields accepted next to the card, grade and forward items. */
+export type SchedulerReviewInputOf<T extends HasSchema<'reviewInput'>> =
+  SchemaInputOf<T, 'reviewInput'>
 
 export type SchedulerCardInputOf<T extends HasSchema<'card'>> = SchemaInputOf<
   T,
