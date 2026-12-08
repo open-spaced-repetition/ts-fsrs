@@ -1,8 +1,10 @@
 import {
   type AnySchedulerCore,
   type AnySchema,
+  assignEnumerableDataFields,
   type IsAny,
   type ModelReview,
+  type ModelReviewInput,
   parse,
   type SchemaInput,
 } from '@open-spaced-repetition/srs-kit'
@@ -11,6 +13,7 @@ import type {
   CardOf,
   GradeOf,
   MemoryStateOf,
+  ModelReviewInputOf,
   NonManualReview,
   ReplayInput,
   ReplayResultOf,
@@ -18,6 +21,7 @@ import type {
   RescheduleOptions,
   RescheduleResult,
   RescheduleReview,
+  ReviewInputOf,
   TimeOf,
 } from './infer.js'
 
@@ -31,6 +35,10 @@ type RatingRecord<Ratings> = Ratings extends {
 }
   ? Record<SchemaInput<Schema>, unknown>
   : never
+
+/** A model review, with the model's own review input fields if it has any. */
+type ModelHistoryReview<G extends number> = ModelReview<G> &
+  Partial<ModelReviewInput>
 
 /** A typed array with one fixed-width row per review. */
 interface PackedMemoryStates {
@@ -73,13 +81,15 @@ export class Reschedule<Scheduler extends AnySchedulerCore> {
 
   /**
    * Rebuilds model memory from the review history and returns the memory state
-   * after each review.
+   * after each review. Middleware does not run, so reviews carry only the
+   * model's review input fields.
    */
   replay(
     input: ReplayInput<
       MemoryStateOf<Scheduler>,
       TimeOf<Scheduler>,
-      HistoryRating<Scheduler>
+      HistoryRating<Scheduler>,
+      ModelReviewInputOf<Scheduler>
     >,
     options: RescheduleOptions = {}
   ): ReplayResultOf<Scheduler> {
@@ -103,7 +113,8 @@ export class Reschedule<Scheduler extends AnySchedulerCore> {
     input: RescheduleInput<
       CardOf<Scheduler>,
       TimeOf<Scheduler>,
-      HistoryRating<Scheduler>
+      HistoryRating<Scheduler>,
+      ReviewInputOf<Scheduler>
     >,
     options: RescheduleOptions = {}
   ): RescheduleResult<Scheduler> {
@@ -116,10 +127,12 @@ export class Reschedule<Scheduler extends AnySchedulerCore> {
     return { results, card: results[results.length - 1].card }
   }
 
-  private prepareReviews(
+  // Replay reviews carry the model's fields, rescheduled ones every scheduler field.
+  private prepareReviews<Fields>(
     history: readonly RescheduleReview<
       TimeOf<Scheduler>,
-      HistoryRating<Scheduler>
+      HistoryRating<Scheduler>,
+      Fields
     >[],
     { sortHistory = true }: RescheduleOptions
   ): NonManualReview<TimeOf<Scheduler>, GradeOf<Scheduler>>[] {
@@ -131,10 +144,17 @@ export class Reschedule<Scheduler extends AnySchedulerCore> {
       const rating = parse(ratingSchema, review.rating)
       if (isManual(rating)) continue
 
-      reviews.push({
-        rating: rating as GradeOf<Scheduler>,
-        reviewTime: parse(chronoDefinition.schema.time, review.reviewTime),
-      })
+      const reviewTime = parse(chronoDefinition.schema.time, review.reviewTime)
+      // Keep the review itself so its review input fields reach the scheduler;
+      // copy it only when parsing normalized a value.
+      reviews.push(
+        rating === review.rating && reviewTime === review.reviewTime
+          ? (review as NonManualReview<TimeOf<Scheduler>, GradeOf<Scheduler>>)
+          : Object.assign(assignEnumerableDataFields({}, review), {
+              rating: rating as GradeOf<Scheduler>,
+              reviewTime,
+            })
+      )
     }
 
     if (reviews.length === 0) {
@@ -153,11 +173,26 @@ export class Reschedule<Scheduler extends AnySchedulerCore> {
 
   private toModelHistory(
     history: readonly NonManualReview<TimeOf<Scheduler>, GradeOf<Scheduler>>[]
-  ): ModelReview<GradeOf<Scheduler>>[] {
-    const modelHistory: ModelReview<GradeOf<Scheduler>>[] = new Array(
+  ): ModelHistoryReview<GradeOf<Scheduler>>[] {
+    const modelHistory: ModelHistoryReview<GradeOf<Scheduler>>[] = new Array(
       history.length
     )
-    modelHistory[0] = { rating: history[0].rating, deltaT: 0 }
+    // A model that declares `schema.reviewInput` reads its fields per review.
+    const reviewInputSchema = this.scheduler.definition.model.schema.reviewInput
+    const toModelReview = (
+      review: NonManualReview<TimeOf<Scheduler>, GradeOf<Scheduler>>,
+      deltaT: number
+    ): ModelHistoryReview<GradeOf<Scheduler>> =>
+      reviewInputSchema === undefined
+        ? { rating: review.rating, deltaT }
+        : {
+            rating: review.rating,
+            deltaT,
+            reviewInput: Object.freeze(
+              assignEnumerableDataFields({}, parse(reviewInputSchema, review))
+            ),
+          }
+    modelHistory[0] = toModelReview(history[0], 0)
 
     for (let index = 1; index < history.length; index++) {
       const deltaT = this.scheduler.chrono.difference(
@@ -171,7 +206,7 @@ export class Reschedule<Scheduler extends AnySchedulerCore> {
         )
       }
 
-      modelHistory[index] = { rating: history[index].rating, deltaT }
+      modelHistory[index] = toModelReview(history[index], deltaT)
     }
 
     return modelHistory

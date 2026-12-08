@@ -1014,9 +1014,11 @@ describe('defineScheduler', () => {
       expectTypeOf(ofModel.core).toEqualTypeOf(baseCore)
       expectTypeOf(ofModel.card).toEqualTypeOf(card)
       expectTypeOf(partsOfEnv(base).card).toEqualTypeOf(card)
-      expectTypeOf(reviewWith(baseCore, card, 3).card).toEqualTypeOf(card)
+      expectTypeOf(reviewWith(baseCore, { card, grade: 3 }).card).toEqualTypeOf(
+        card
+      )
       // @ts-expect-error The caller passes a grade outside the scale.
-      reviewWith(baseCore, card, 5)
+      reviewWith(baseCore, { card, grade: 5 })
     }
     expect(calls).toBeTypeOf('function')
   })

@@ -7,7 +7,6 @@ import {
 } from '@/middleware/index.js'
 import type { AnyModel } from '@/model/index.js'
 import { SM2_DEFAULT_WEIGHTS, SM2Model } from '@/model/sm2.test.js'
-import type { Grade } from '@/primitives/rating.js'
 import { defineSchema, isObject } from '@/schema/index.js'
 import {
   defineStringFieldOutputSchema,
@@ -116,9 +115,8 @@ export const coreOfEnv = <Env extends BlankSchedulerEnv>(
 
 export const reviewWith = <Env extends BlankSchedulerCoreEnv>(
   core: SchedulerCore<Env>,
-  card: Env['card']['input'],
-  grade: Grade
-) => core.review({ card, grade })
+  input: Parameters<typeof core.review>[0]
+) => core.review(input)
 
 export const partsOfEnv = <Env extends BlankSchedulerEnv>(
   scheduler: CustomScheduler<string, Env>
