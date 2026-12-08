@@ -29,12 +29,14 @@ import schedulerCode from '@/snippets/run-code/api/ts-fsrs/scheduler.ts?raw'
 
 ## 单次复习输入（`reviewInput`）
 
-当模型或任意中间件声明了 `schema.reviewInput` 时：在 `review({ card, grade, now?, ... })` 与 `preview({ card, now?, ... })` 中于顶层传入这些字段（`preview` 解析一次并在所有候选评分间共享）；在独立调用 `nextInterval(memoryState, desiredRetention, { card, grade, elapsedDays, ... })` 时于**第三个参数**中传入；在 `forward({ history: [{ rating, reviewTime, ... }] })` 中则须在**每条 `history` 项**上显式传入。`newCard`、`forget` 与 `rollback` 不接受 `reviewInput`。
+当模型或任意中间件声明了 `schema.reviewInput` 时：在 `review` 与 `preview` 的顶层传入这些字段（`preview` 解析一次并在所有候选评分间共享）；在独立调用 `nextInterval` 时于**第三个参数**传入；在 `forward` 中则须在**每条 `history` 项**上显式传入。`newCard`、`forget` 与 `rollback` 不接受 `reviewInput`。
 
 ```ts twoslash file="../../../snippets/run-code/api/ts-fsrs/review-input.ts"
 ```
 
 <RunCode code={reviewInputCode} />
+
+在上面的示例中，`hintUsed: true` 将稳定性保持为 `1`，`boost: 2` 将间隔翻倍（`reviewDue: "2026-01-03T00:00:00.000Z"`、`queriedDays: 2`）；`forward` 传入 `hintUsed: false` 时稳定性翻倍（`forwardStability: 2`）。
 
 ## 评分方案（`scheduler.ratings`）
 

@@ -31,12 +31,14 @@ To use `forward()`, pass `history` in chronological order, and keep the array an
 
 ## Per-review input (`reviewInput`)
 
-When the model or any middleware declares `schema.reviewInput`, pass those extra fields at the top level of `review({ card, grade, now?, ... })` and `preview({ card, now?, ... })` (parsed once and shared across all preview grades), in the **third argument** of `nextInterval(memoryState, desiredRetention, { card, grade, elapsedDays, ... })`, and explicitly on **each `history` item** of `forward({ history: [{ rating, reviewTime, ... }] })`. `newCard`, `forget`, and `rollback` do not accept `reviewInput`.
+When the model or any middleware declares `schema.reviewInput`, pass those fields at the top level of `review` and `preview` (parsed once and shared across all preview grades), in the **third argument** of standalone `nextInterval`, and explicitly on **each `history` item** of `forward`. `newCard`, `forget`, and `rollback` do not accept `reviewInput`.
 
 ```ts twoslash file="../../../snippets/run-code/api/ts-fsrs/review-input.ts"
 ```
 
 <RunCode code={reviewInputCode} />
+
+In this example, `hintUsed: true` keeps stability at `1` while `boost: 2` doubles the interval (`reviewDue: "2026-01-03T00:00:00.000Z"`, `queriedDays: 2`), and `forward` with `hintUsed: false` doubles stability (`forwardStability: 2`).
 
 ## Rating scale (`scheduler.ratings`)
 

@@ -29,12 +29,14 @@ import schedulerCode from '@/snippets/run-code/api/ts-fsrs/scheduler.ts?raw'
 
 ## レビューごとの追加登録入力（`reviewInput`）
 
-モデルまたはいずれかのミドルウェアが `schema.reviewInput` を宣言している場合、`review({ card, grade, now?, ... })` と `preview({ card, now?, ... })` ではトップレベルに渡し（`preview` は一度だけパースして全候補グレード間で共有）、単独の `nextInterval(memoryState, desiredRetention, { card, grade, elapsedDays, ... })` では**第 3 引数**に渡し、`forward({ history: [{ rating, reviewTime, ... }] })` では**各 `history` 項目**に明示的に渡します。`newCard`・`forget`・`rollback` は `reviewInput` を受け付けません。
+モデルまたはいずれかのミドルウェアが `schema.reviewInput` を宣言している場合、`review` と `preview` ではトップレベルに渡し（`preview` は一度だけパースして全候補グレード間で共有）、単独の `nextInterval` では**第 3 引数**に渡し、`forward` では**各 `history` 項目**に明示的に渡します。`newCard`・`forget`・`rollback` は `reviewInput` を受け付けません。
 
 ```ts twoslash file="../../../snippets/run-code/api/ts-fsrs/review-input.ts"
 ```
 
 <RunCode code={reviewInputCode} />
+
+上の例では、`hintUsed: true` が安定度を `1` に保ちつつ `boost: 2` が間隔を 2 倍にし（`reviewDue: "2026-01-03T00:00:00.000Z"`、`queriedDays: 2`）、`hintUsed: false` の `forward` では安定度が 2 倍になります（`forwardStability: 2`）。
 
 ## レーティングスケール（`scheduler.ratings`）
 
