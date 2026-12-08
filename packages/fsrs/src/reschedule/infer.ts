@@ -43,25 +43,18 @@ type ForwardItemFieldsOf<Scheduler extends AnySchedulerCore> = Omit<
   'rating' | 'reviewTime'
 >
 
-/**
- * Review input fields the scheduler reads next to each history item; adds
- * nothing when it declares none.
- */
+/** Review input fields of each scheduler history item; none add nothing. */
 export type ReviewInputOf<Scheduler extends AnySchedulerCore> = [
   keyof ForwardItemFieldsOf<Scheduler>,
 ] extends [never]
   ? unknown
   : ForwardItemFieldsOf<Scheduler>
 
-// The core keeps a concrete definition when the model declares review input.
 type ModelReviewInputFieldsOf<Scheduler extends AnySchedulerCore> = SchemaInput<
   NonNullable<Scheduler['definition']['model']['schema']['reviewInput']>
 >
 
-/**
- * Review input fields of the scheduler's model, the only ones replay reads;
- * adds nothing when the model declares none.
- */
+/** Review input fields of the model, the only ones replay reads. */
 export type ModelReviewInputOf<Scheduler extends AnySchedulerCore> =
   IsAny<ModelReviewInputFieldsOf<Scheduler>> extends true
     ? unknown
@@ -77,8 +70,7 @@ type RescheduleRatingField<R extends number> =
 
 /**
  * A review the scheduler can replay, widened to accept manual ratings so they
- * can be filtered out instead of rejected. `Fields` are the scheduler's review
- * input fields, read from each review.
+ * can be filtered out instead of rejected, with its review input `Fields`.
  */
 export type RescheduleReview<
   Time,
@@ -97,7 +89,6 @@ export interface ReplayInput<
   R extends number = Rating,
   Fields = unknown,
 > {
-  /** Each review carries the model's review input fields only. */
   readonly history: readonly RescheduleReview<Time, R, Fields>[]
   readonly initialState?: Readonly<MemoryState> | null
 }

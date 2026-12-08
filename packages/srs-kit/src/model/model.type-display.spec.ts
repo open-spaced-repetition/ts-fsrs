@@ -19,40 +19,6 @@ describe('defineModel type display', () => {
   const service = getTypeDisplayService()
 
   const expectedModels = {
-    modelSM2SixGradeHistory: `const modelSM2SixGradeHistory: Model<{
-    readonly name: "sm2-six-grade-history";
-    readonly config: SRSSchema<{
-        input: {
-            readonly weights: readonly number[];
-        };
-        output: {
-            readonly weights: readonly number[];
-        };
-    }>;
-    readonly memoryState: SRSSchema<{
-        input: {
-            readonly interval: number;
-            readonly easeFactor: number;
-            readonly reviewStep: number;
-        };
-        output: {
-            readonly interval: number;
-            readonly easeFactor: number;
-            readonly reviewStep: number;
-        };
-    }>;
-    readonly algorithm: null;
-    readonly grade: 0 | 1 | 2 | 3 | 4 | 5;
-    readonly rating: 0 | 1 | -1 | 2 | 3 | 4 | 5;
-    readonly reviewInput: SRSSchema<{
-        input: {
-            readonly history: ReviewHistory;
-        };
-        output: {
-            readonly history: ReviewHistory;
-        };
-    }>;
-}>`,
     modelSM2SixGrade: `const modelSM2SixGrade: Model<{
     readonly name: "sm2-six-grade";
     readonly config: SRSSchema<{
@@ -146,6 +112,26 @@ describe('defineModel type display', () => {
     for (const [marker, expected] of Object.entries(expectedModels)) {
       expect(quickInfoAt(service, SELF, marker)).toBe(expected)
     }
+  })
+
+  it('adds a declared review input schema to the model env', () => {
+    expect(quickInfoAt(service, SELF, 'modelSM2SixGradeHistory')).toBe(
+      expectedModels.modelSM2SixGrade
+        .replace('modelSM2SixGrade:', 'modelSM2SixGradeHistory:')
+        .replace('"sm2-six-grade"', '"sm2-six-grade-history"')
+        .replace(
+          /}>$/,
+          `    readonly reviewInput: SRSSchema<{
+        input: {
+            readonly history: ReviewHistory;
+        };
+        output: {
+            readonly history: ReviewHistory;
+        };
+    }>;
+}>`
+        )
+    )
   })
 
   it('shows schema types for model schemas', () => {

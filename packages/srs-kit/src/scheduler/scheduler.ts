@@ -114,15 +114,12 @@ export type BlankSchedulerCoreEnv = {
   readonly preview?: number
   /** Review input fields accepted next to the card; omitted when none. */
   readonly reviewInput?: object
-  /** Definition with the concrete model, if it reads review input; omitted otherwise. */
+  /** The definition, kept concrete when the model reads review input. */
   readonly definition?: SchedulerDefinition
 }
 
-/**
- * Adds the env's review input fields to a scheduler input, if it has any. An
- * `any` env accepts any input, so cores that require review input fields stay
- * assignable to `AnySchedulerCore` under strict function types.
- */
+// Adds the env's review input fields to a scheduler input. An `any` env takes
+// any input, so cores requiring fields stay assignable to `AnySchedulerCore`.
 type SchedulerReviewInputArg<Env extends BlankSchedulerCoreEnv, Base> =
   IsAny<Env> extends true
     ? any
@@ -132,37 +129,11 @@ type SchedulerReviewInputArg<Env extends BlankSchedulerCoreEnv, Base> =
         : FlattenObject<Base & Fields>
       : Base
 
-type SchedulerCoreForwardItem<Env extends BlankSchedulerCoreEnv> = ForwardItem<
-  Env['chrono'],
-  SchedulerCoreInputGrade<Env>
->
-
-// Keeps `SchedulerForwardInput<Time, Card, G>` when the env has no review input.
-type SchedulerCoreForwardInput<Env extends BlankSchedulerCoreEnv> =
-  IsAny<Env> extends true
-    ? SchedulerForwardInput<any, any, any, any>
-    : Env extends { readonly reviewInput: object }
-      ? SchedulerForwardInput<
-          Env['chrono'],
-          Env['card']['input'],
-          SchedulerCoreInputGrade<Env>,
-          SchedulerReviewInputArg<Env, SchedulerCoreForwardItem<Env>>
-        >
-      : SchedulerForwardInput<
-          Env['chrono'],
-          Env['card']['input'],
-          SchedulerCoreInputGrade<Env>
-        >
-
-/** The env's concrete definition, if it carries one. */
-type SchedulerCoreDefinition<Env extends BlankSchedulerCoreEnv> =
-  IsAny<Env> extends true
-    ? SchedulerDefinition
-    : Env extends {
-          readonly definition: infer Definition extends SchedulerDefinition
-        }
-      ? Definition
-      : SchedulerDefinition
+type SchedulerCoreDefinition<Env extends BlankSchedulerCoreEnv> = Env extends {
+  readonly definition: infer Definition extends SchedulerDefinition
+}
+  ? Definition
+  : SchedulerDefinition
 
 type SchedulerCoreCardInitInput<Env extends BlankSchedulerCoreEnv> =
   Env extends {
@@ -205,10 +176,7 @@ export interface SchedulerForwardInput<
   G extends number = Grade,
   Item extends ForwardItem<Time, G> = ForwardItem<Time, G>,
 > {
-  /**
-   * Keep the array and its entries unchanged until forward() returns, including in model and middleware callbacks.
-   * Each entry also carries its own review input fields, if the scheduler declares any.
-   */
+  /** Keep the array and its entries unchanged until forward() returns, including in model and middleware callbacks. */
   readonly history: readonly Item[]
   readonly initialCard?: Card
 }
@@ -234,10 +202,7 @@ export interface SchedulerCore<
 > {
   readonly model: M
   readonly chrono: C
-  /**
-   * Keeps the concrete model when it declares `schema.reviewInput`, so a
-   * model-only replay can read that schema's input fields.
-   */
+  /** Keeps a concrete model that declares `schema.reviewInput`, for replay. */
   readonly definition: SchedulerCoreDefinition<Env>
   readonly ratings: SchedulerRatings<
     SchedulerEnvGrade<Env>,
@@ -247,7 +212,15 @@ export interface SchedulerCore<
   readonly config: Readonly<Env['config']>
   readonly newCard: SchedulerNewCardFn<Env>
   readonly forward: (
-    input: SchedulerCoreForwardInput<Env>
+    input: SchedulerForwardInput<
+      Env['chrono'],
+      Env['card']['input'],
+      SchedulerCoreInputGrade<Env>,
+      SchedulerReviewInputArg<
+        Env,
+        ForwardItem<Env['chrono'], SchedulerCoreInputGrade<Env>>
+      >
+    >
   ) => ScheduleResult<Env['card']['output'], Env['revlog']['output']>[]
   readonly forget: (input: {
     readonly card: Env['card']['input']
@@ -270,7 +243,6 @@ export interface SchedulerCore<
       >
     >
   ) => number
-  /** Review input fields, if any, are read next to the card and grade. */
   readonly review: (
     input: SchedulerReviewInputArg<
       Env,
@@ -281,7 +253,6 @@ export interface SchedulerCore<
       }
     >
   ) => ScheduleResult<Env['card']['output'], Env['revlog']['output']>
-  /** Review input fields, if any, are parsed once and shared by every grade. */
   readonly preview: (
     input: SchedulerReviewInputArg<
       Env,
@@ -340,14 +311,13 @@ export type BlankSchedulerEnv = {
   readonly reviewInput?: SRSSchema<{ input: object; output: object }>
 }
 
-type SchedulerSchemaReviewInput<Env extends BlankSchedulerEnv> =
-  IsAny<Env> extends true
-    ? BlankSchedulerEnv['reviewInput']
-    : Env extends {
-          readonly reviewInput: NonNullable<BlankSchedulerEnv['reviewInput']>
-        }
-      ? Env['reviewInput']
-      : undefined
+type SchedulerSchemaReviewInput<Env extends BlankSchedulerEnv> = Env extends {
+  readonly reviewInput: infer Schema extends NonNullable<
+    BlankSchedulerEnv['reviewInput']
+  >
+}
+  ? Schema
+  : undefined
 
 type SchedulerCoreFieldSchemaPartFields<
   Env extends BlankSchedulerEnv,
@@ -378,12 +348,9 @@ export interface SchedulerSchema<
   readonly config: Env['config']
   readonly cardInitInput: Env['cardInitInput']
   /**
-   * Validates the review input fields of a `review`, `preview` or
-   * `nextInterval` input or forward history item with every model and
-   * middleware schema, so the input must satisfy each of them. A key that
-   * several schemas return takes the value of the last registered one that
-   * returns it, so a later optional key keeps the earlier value type too.
-   * `undefined` unless one of them declares `schema.reviewInput`.
+   * Validates review input fields with every model and middleware schema; a
+   * key several schemas return takes the last registered value. `undefined`
+   * unless one of them declares `schema.reviewInput`.
    */
   readonly reviewInput: SchedulerSchemaReviewInput<Env>
   readonly card: Env['card']
@@ -430,20 +397,14 @@ type SchedulerCoreReviewInputEnv<Env extends BlankSchedulerEnv> = [
   ? { readonly reviewInput: Definition['input'] }
   : unknown
 
-/**
- * Carries the concrete model when it declares `schema.reviewInput`; adds
- * nothing otherwise, keeping hovers unchanged. The chronology stays widened.
- */
+// Carries a concrete model that declares `schema.reviewInput`; adds nothing
+// otherwise, keeping hovers unchanged.
 type SchedulerCoreDefinitionEnv<M extends AnyModel> =
-  IsAny<M> extends true
-    ? unknown
-    : M extends Model<infer ModelEnv>
-      ? IsAny<ModelEnv> extends true
-        ? unknown
-        : ModelEnv extends { readonly reviewInput: AnySchema }
-          ? { readonly definition: SchedulerDefinition<M> }
-          : unknown
+  M extends Model<infer ModelEnv>
+    ? ModelEnv extends { readonly reviewInput: AnySchema }
+      ? { readonly definition: SchedulerDefinition<M> }
       : unknown
+    : unknown
 
 export type SchedulerDefaultValueContext<Env extends BlankSchedulerEnv> =
   | {

@@ -32,7 +32,7 @@ type HistoryRating<S extends AnySchedulerCore> = (
   ? R
   : never
 
-/** A model review, with the model's own review input fields if it has any. */
+/** A model review, with the model's review input fields if it declares any. */
 type ModelHistoryReview<G extends number> = ModelReview<G> &
   Partial<ModelReviewInput>
 
@@ -77,8 +77,7 @@ export class Reschedule<Scheduler extends AnySchedulerCore> {
 
   /**
    * Rebuilds model memory from the review history and returns the memory state
-   * after each review. Middleware does not run, so reviews carry only the
-   * model's review input fields.
+   * after each review, reading only the model's review input fields.
    */
   replay(
     input: ReplayInput<
@@ -123,7 +122,6 @@ export class Reschedule<Scheduler extends AnySchedulerCore> {
     return { results, card: results[results.length - 1].card }
   }
 
-  // Replay reviews carry the model's fields, rescheduled ones every scheduler field.
   private prepareReviews<Fields>(
     history: readonly RescheduleReview<
       TimeOf<Scheduler>,
@@ -141,8 +139,7 @@ export class Reschedule<Scheduler extends AnySchedulerCore> {
       if (isManual(rating)) continue
 
       const reviewTime = parse(chronoDefinition.schema.time, review.reviewTime)
-      // Keep the review itself so its review input fields reach the scheduler;
-      // copy it only when parsing normalized a value.
+      // Keep the review, with its review input fields, unless parsing changed it.
       reviews.push(
         rating === review.rating && reviewTime === review.reviewTime
           ? (review as NonManualReview<TimeOf<Scheduler>, GradeOf<Scheduler>>)
@@ -173,7 +170,6 @@ export class Reschedule<Scheduler extends AnySchedulerCore> {
     const modelHistory: ModelHistoryReview<GradeOf<Scheduler>>[] = new Array(
       history.length
     )
-    // A model that declares `schema.reviewInput` reads its fields per review.
     const reviewInputSchema = this.scheduler.definition.model.schema.reviewInput
     const toModelReview = (
       review: NonManualReview<TimeOf<Scheduler>, GradeOf<Scheduler>>,

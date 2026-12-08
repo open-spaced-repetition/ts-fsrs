@@ -164,28 +164,21 @@ type ExtendSchedulerCardInitSchema<
       }>
     : Env['cardInitInput']
 
-// ==========
-// Review input
-// ==========
+/** The model's `reviewInput` as a scheduler env; adds nothing without one. */
+type ModelReviewInputEnv<M extends AnyModel> =
+  M extends Model<infer Env>
+    ? Env extends { readonly reviewInput: infer Schema extends AnySchema }
+      ? {
+          readonly reviewInput: SRSSchema<{
+            input: SchemaInput<Schema>
+            output: SchemaOutput<Schema>
+          }>
+        }
+      : unknown
+    : unknown
 
-type ModelReviewInputFields<
-  M extends AnyModel,
-  Mode extends 'input' | 'output',
-> =
-  IsAny<M> extends true
-    ? EmptyPart
-    : M extends Model<infer Env>
-      ? Env extends { readonly reviewInput: infer Schema extends AnySchema }
-        ? Mode extends 'input'
-          ? SchemaInput<Schema>
-          : SchemaOutput<Schema>
-        : EmptyPart
-      : EmptyPart
-
-// Every schema validates the same raw input, so the input fields intersect: a
-// key shared by several schemas takes all of their input types, and stays
-// optional only when each of them allows it. Inferring one parameter per
-// schema keeps a schema's own union or `unknown` input whole.
+// Every schema validates the same raw input, so input fields intersect; one
+// parameter per schema keeps a schema's own union or `unknown` input whole.
 type ReviewInputParam<Input> = (input: Input) => void
 
 type IntersectReviewInputs<Params> = [Params] extends [
@@ -202,10 +195,8 @@ type RequiredReviewInputKey<Fields> = {
   [Key in keyof Fields]-?: EmptyPart extends Pick<Fields, Key> ? never : Key
 }[keyof Fields]
 
-// Output fields merge in registration order, as the runtime does: a later
-// schema replaces the value of a key only when it returns that key. So a key
-// it may leave out keeps the earlier value type next to its own, which also
-// covers an explicit `undefined`.
+// Outputs merge in registration order, as at runtime: a key a later schema may
+// leave out keeps the earlier value type next to its own.
 type AssignReviewInputOutput<Left, Right> = FlattenObject<
   {
     [Key in keyof Left as Key extends RequiredReviewInputKey<Right>
@@ -247,43 +238,15 @@ type MiddlewareReviewInputOutput<
 type MiddlewareReviewInputFields<MWs extends readonly AnyMiddleware[]> =
   IntersectReviewInputs<MiddlewareReviewInputParam<MWs[number]>>
 
-type SchedulerReviewInputFields<
-  M extends AnyModel,
-  MWs extends readonly AnyMiddleware[],
-  Mode extends 'input' | 'output',
-> = Mode extends 'input'
-  ? IntersectReviewInputs<
-      | ReviewInputParam<ModelReviewInputFields<M, 'input'>>
-      | MiddlewareReviewInputParam<MWs[number]>
-    >
-  : MiddlewareReviewInputOutput<MWs, ModelReviewInputFields<M, 'output'>>
-
-/** `reviewInput` of a scheduler env; adds nothing when no schema has fields. */
-type SchedulerReviewInputEnvFor<
-  M extends AnyModel,
-  MWs extends readonly AnyMiddleware[],
-> =
-  HasAddedKeys<
-    SchedulerReviewInputFields<M, MWs, 'input'>,
-    SchedulerReviewInputFields<M, MWs, 'output'>
-  > extends true
-    ? {
-        readonly reviewInput: SRSSchema<{
-          input: Prettify<SchedulerReviewInputFields<M, MWs, 'input'>>
-          output: Prettify<SchedulerReviewInputFields<M, MWs, 'output'>>
-        }>
-      }
-    : unknown
-
-type EnvReviewInputFields<
-  Env extends BlankSchedulerEnv,
-  Mode extends 'input' | 'output',
-> = [Env] extends [{ readonly reviewInput: infer Schema extends AnySchema }]
+type EnvReviewInputFields<Env, Mode extends 'input' | 'output'> = [
+  Env,
+] extends [{ readonly reviewInput: infer Schema extends AnySchema }]
   ? EnvSchemaOf<Schema, Mode>
   : EmptyPart
 
+/** `reviewInput` of an env extended with middleware; adds nothing without. */
 type ExtendSchedulerReviewInputEnv<
-  Env extends BlankSchedulerEnv,
+  Env,
   AddedMWs extends readonly AnyMiddleware[],
 > =
   HasAddedKeys<
@@ -441,7 +404,7 @@ export type SchedulerEnvFor<
     output: Prettify<SchedulerRevlogFields<M, C, MWs>>
   }>
 } & SchedulerRatingsEnvFor<M, PreviewGrade> &
-  SchedulerReviewInputEnvFor<M, MWs>
+  ExtendSchedulerReviewInputEnv<ModelReviewInputEnv<M>, MWs>
 
 export type ExtendSchedulerEnv<
   Env extends BlankSchedulerEnv,
