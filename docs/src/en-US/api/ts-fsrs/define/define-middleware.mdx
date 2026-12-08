@@ -3,6 +3,9 @@ title: defineMiddleware
 description: Reference for defineMiddleware — extend schemas and run handlers around the scheduler core
 ---
 
+import RunCode from '../../../../components/RunCode'
+import reviewInputCode from '@/snippets/run-code/api/ts-fsrs/review-input.ts?raw'
+
 # defineMiddleware
 
 **Import:** `import { defineMiddleware } from 'ts-fsrs'`
@@ -19,11 +22,23 @@ defineMiddleware(definition): Middleware
 | --- | --- |
 | `name` | Required. |
 | `schema.config` / `card` / `revlog` / `cardInitInput` | Declare and validate fields. |
+| `schema.reviewInput` | Optional schema for extra per-review input fields; cannot define reserved core keys (`card`, `grade`, `now`, `desiredRetention`, `rating`, `reviewTime`, `elapsedDays`). Parsed fields are exposed read-only on `ctx.input` in `handlers.review` and `handlers.nextInterval` (not `handlers.rollback`, whose `ctx.input` only carries `{ card, revlog }`), and are never stored on the card or revlog automatically. |
 | `scheduleStatus` | Declares extra accepted statuses, for example `['buried']`. |
 | `handlers.nextInterval` | Runs interval policies for review and direct `scheduler.nextInterval()` queries; update `ctx.candidate.desiredRetention[ctx.input.grade]` before `next()` or `ctx.scheduledDays` afterward. |
 | `defaultValue.card` | Supply fields when creating or forgetting a card. |
 | `handlers.review` / `handlers.rollback` | Run around `next()`; update `ctx.result`. |
 
 **Registration** — add to a scheduler definition with `.use(...)`. Built-in policies export from `ts-fsrs/middlewares` and the root.
+
+## Per-review input (`schema.reviewInput`)
+
+Declare `schema.reviewInput` to read transient per-review fields from `ctx.input` inside `handlers.review` and `handlers.nextInterval`.
+
+```ts twoslash file="../../../../snippets/run-code/api/ts-fsrs/review-input.ts"
+```
+
+<RunCode code={reviewInputCode} />
+
+`boostMiddleware` reads `ctx.input.boost` in `handlers.nextInterval`, multiplying the `1`-day base interval by `2` for both `review` (`2026-01-03T00:00:00.000Z`) and standalone `nextInterval` (`2`).
 
 **See** — [Guide: Built-in policies](../../../guide/middleware/built-in), [Middleware guide](../../../guide/middleware) and [Lifecycle](../../../guide/middleware/lifecycle) (handler order, rollback).

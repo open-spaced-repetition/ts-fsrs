@@ -3,6 +3,9 @@ title: defineMiddleware
 description: defineMiddleware 参考 —— 扩展 schema 并在调度器核心周围运行处理函数
 ---
 
+import RunCode from '../../../../components/RunCode'
+import reviewInputCode from '@/snippets/run-code/api/ts-fsrs/review-input.ts?raw'
+
 # defineMiddleware
 
 **导入：** `import { defineMiddleware } from 'ts-fsrs'`
@@ -19,11 +22,23 @@ defineMiddleware(definition): Middleware
 | --- | --- |
 | `name` | 必需。 |
 | `schema.config` / `card` / `revlog` / `cardInitInput` | 声明并校验字段。 |
+| `schema.reviewInput` | 可选，声明单次复习的额外输入字段；不能定义保留核心键（`card`、`grade`、`now`、`desiredRetention`、`rating`、`reviewTime`、`elapsedDays`）。解析后的字段以只读形式暴露在 `handlers.review` 与 `handlers.nextInterval` 的 `ctx.input` 上（`handlers.rollback` 的 `ctx.input` 仅包含 `{ card, revlog }`），不会自动写入 `card` 或 `revlog`。 |
 | `scheduleStatus` | 声明可接受的额外状态，例如 `['buried']`。 |
 | `handlers.nextInterval` | 在复习及直接调用 `scheduler.nextInterval()` 时执行间隔策略；在 `next()` 前设置 `ctx.candidate.desiredRetention[ctx.input.grade]`，或在其后调整 `ctx.scheduledDays`。 |
 | `defaultValue.card` | 创建或遗忘卡片时提供字段。 |
 | `handlers.review` / `handlers.rollback` | 围绕 `next()` 运行；更新 `ctx.result`。 |
 
 **注册** —— 用 `.use(...)` 添加到调度器定义。内置策略从 `ts-fsrs/middlewares` 及根入口导出。
+
+## 单次复习输入（`schema.reviewInput`）
+
+声明 `schema.reviewInput` 后，可在 `handlers.review` 和 `handlers.nextInterval` 中通过 `ctx.input` 读取单次复习的瞬态字段。
+
+```ts twoslash file="../../../../snippets/run-code/api/ts-fsrs/review-input.ts"
+```
+
+<RunCode code={reviewInputCode} />
+
+`boostMiddleware` 在 `handlers.nextInterval` 中读取 `ctx.input.boost`，在 `review`（`2026-01-03T00:00:00.000Z`）与独立调用 `nextInterval`（`2`）中都将 `1` 天的基础间隔乘以 `2`。
 
 **另见** —— [指南：内置策略](../../../guide/middleware/built-in)、[中间件指南](../../../guide/middleware)与[生命周期](../../../guide/middleware/lifecycle)（处理函数顺序、撤销）。
