@@ -5,6 +5,7 @@ description: ts-fsrs/reschedule エントリポイント——通常の復習フ
 
 import RunCode from '../../../components/RunCode'
 import rescheduleCode from '@/snippets/run-code/api/ts-fsrs/reschedule.ts?raw'
+import reviewInputCode from '@/snippets/run-code/api/ts-fsrs/review-input.ts?raw'
 
 # リスケジュール
 
@@ -47,9 +48,23 @@ const result = reschedule.reschedule({ history, initialCard: card })
 
 `replay` は履歴だけで安定度（`2.3065`）を再構築します。`reschedule` はスケジューラを通じてカードとその期限を再計算します。
 
+## レビューごとの追加登録入力（`reviewInput`）
+
+スケジューラのモデルまたはミドルウェアが `schema.reviewInput` を宣言している場合、`replay` と `reschedule` で各 `history` 項目に必要なフィールドが異なります：
+
+- `replay({ history, initialState? })` は `scheduler.model.forward` のみを実行するため、各履歴項目には `model.schema.reviewInput` で宣言されたフィールドのみが必要で、ミドルウェアの `reviewInput` フィールドは不要かつ読み取られません。
+- `reschedule({ history, initialCard? })` は `scheduler.forward` を実行するため、各履歴項目にはモデルとすべてのミドルウェアが宣言した `reviewInput` フィールドを含める必要があります。
+
+```ts twoslash file="../../../snippets/run-code/api/ts-fsrs/review-input.ts"
+```
+
+<RunCode code={reviewInputCode} />
+
+上の例では、`replay` は `hintUsed` のみを渡し（`replayStability: 1`）、`reschedule` は `hintUsed` と `boost` の両方を渡しています（`rescheduleDue: "2026-01-03T00:00:00.000Z"`）。
+
 モデルの `forward` が状態の配列ではなくパックされた typed array（例：レビューごとに固定幅の行を 1 行持つ `Float64Array`）を返す場合、`memoryStates` はそのバッファそのもの、`memoryState` は最終行の `subarray` ビューとなり、同じバッファを共有します。パックされたモデル、スケジューラ、`Reschedule` は同じパッケージから構築してください（例：すべて `ts-fsrs` から）。パッケージの混在はサポートされません。
 
-**関連型** — `RescheduleReview`、`NonManualReview`、`ReplayResult`、`ReplayResultOf`、`RescheduleResult`、および推論型 `CardOf`、`MemoryStateOf`、`MemoryStatesOf`、`TimeOf`、`ScheduleResultOf`。
+**関連型** — `RescheduleReview`、`NonManualReview`、`ReplayResult`、`ReplayResultOf`、`RescheduleResult`、および推論型 `CardOf`、`MemoryStateOf`、`MemoryStatesOf`、`TimeOf`、`ScheduleResultOf`、`ReviewInputOf`、`ModelReviewInputOf`。
 
 **参照** — [defineScheduler](./define/define-scheduler)、[DefaultScheduler](./default-scheduler)。
 

@@ -5,6 +5,7 @@ description: Reference for defineModel and the Model and ModelCore API it return
 
 import RunCode from '../../../../components/RunCode'
 import modelCode from '@/snippets/run-code/api/ts-fsrs/define/model.ts?raw'
+import reviewInputCode from '@/snippets/run-code/api/ts-fsrs/review-input.ts?raw'
 
 # defineModel
 
@@ -28,6 +29,7 @@ A `Model` definition exposes:
 | `ratings` | Optional `RatingScale` defining the model's grades, lapse grades, and manual ratings. Omitted for the default FSRS scale (`defaultRatingScale`). |
 | `schema.config` | Schema that validates the model's configuration. |
 | `schema.memoryState` | Schema for the memory state. |
+| `schema.reviewInput` | Optional schema for extra per-review input fields read next to `card` and `grade` in scheduler calls; never stored on the card or revlog. Cannot define reserved core keys (`card`, `grade`, `now`, `desiredRetention`, `rating`, `reviewTime`, `elapsedDays`). |
 | `defaultValue.memoryState` | `({ config }) => memoryState` — the starting memory state for a new card. |
 | `create` | Builds a `ModelCore` from a config. |
 
@@ -54,10 +56,10 @@ const model = FSRS6Model.create({
 | `config` | The parsed configuration. |
 | `bounds` | Memory-state bounds (`sMin`, `sMax`, `dMin`, `dMax`, …). |
 | `algorithm` | The model's algorithm value. |
-| `step` | `({ memoryState, rating, elapsedDays }) => memoryState` — updates memory on a review. |
+| `step` | `({ memoryState, rating, elapsedDays, reviewInput? }) => memoryState` — updates memory on a review. `reviewInput` is present (frozen and shared across all grades of one call) only when the model declares `schema.reviewInput`. |
 | `nextInterval` | `(memoryState, desiredRetention) => days` — the base interval. |
 | `forgettingCurve` | `(memoryState, elapsedDays) => probability` — estimated recall. |
-| `forward` | Replays a history and returns the memory state after each review. |
+| `forward` | Replays a history and returns the memory state after each review. When `schema.reviewInput` is declared, each history item also carries `reviewInput`. |
 
 ```ts twoslash file="../../../../snippets/run-code/api/ts-fsrs/define/model.ts"
 ```
@@ -65,5 +67,16 @@ const model = FSRS6Model.create({
 <RunCode code={modelCode} />
 
 The initial Good review yields stability `2.3065` and difficulty `2.1181`; `nextInterval` returns `2` whole days, and `forgettingCurve` estimates recall near `0.9095` at that interval.
+
+### Per-review input (`schema.reviewInput`)
+
+Declare `schema.reviewInput` when `step` and `forward` need transient per-review signals that do not belong on the card or revlog. The scheduler parses the model's schema once per call and passes the frozen result as `reviewInput` to `model.step`.
+
+```ts twoslash file="../../../../snippets/run-code/api/ts-fsrs/review-input.ts"
+```
+
+<RunCode code={reviewInputCode} />
+
+With `hintUsed: true`, `hintModel.step` keeps stability at `1` instead of doubling it to `2`, and `boostMiddleware` multiplies the interval by `2` to schedule `2026-01-03T00:00:00.000Z`.
 
 The model only updates memory and computes intervals — scheduling policy lives in the [middleware](./define-middleware). See [Models](../models) for the versioned entry points and the [Model guide](../../../guide/model) for the contract and formulas.
