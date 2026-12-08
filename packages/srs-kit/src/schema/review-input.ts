@@ -1,10 +1,6 @@
 import type { StandardSchemaV1 } from '@vendor/standard-schema.js'
 
-/**
- * Keys owned by the scheduler inputs (`review`, `preview`, `nextInterval`,
- * forward history items) and by `ctx.input`. Review input fields cannot
- * define them.
- */
+/** Keys of scheduler inputs and `ctx.input` that review input cannot define. */
 export const reviewInputCoreKeys = Object.freeze([
   'card',
   'grade',
@@ -18,9 +14,8 @@ export const reviewInputCoreKeys = Object.freeze([
 export type ReviewInputCoreKey = (typeof reviewInputCoreKeys)[number]
 
 /**
- * Schema of the extra fields a model or middleware reads from scheduler inputs.
- * It receives the whole input object and returns only its own fields, which
- * must not include a {@link ReviewInputCoreKey}.
+ * Schema of the extra fields a model or middleware reads from scheduler
+ * inputs: it receives the whole input and returns only its own fields.
  */
 export type AnyReviewInputSchema = StandardSchemaV1<
   // biome-ignore lint/suspicious/noExplicitAny: wildcard constraint for generic bounds

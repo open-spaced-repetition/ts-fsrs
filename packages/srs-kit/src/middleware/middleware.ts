@@ -147,10 +147,9 @@ export interface Middleware<
     readonly config?: Env['config']
     readonly cardInitInput?: Env['cardInitInput']
     /**
-     * Extra fields read from `review`, `preview` and `nextInterval` inputs and
-     * forward history items, next to the card and grade. The schema receives
-     * the whole input and returns only its own fields; handlers read them from
-     * `ctx.input`. They are read-only and never stored on the card or revlog.
+     * Extra fields read next to the card and grade of scheduler inputs. The
+     * schema receives the whole input and returns only its own fields, which
+     * handlers read from `ctx.input`; never stored on the card or revlog.
      */
     readonly reviewInput?: Env['reviewInput']
     readonly card?: Env['card']
