@@ -1,4 +1,4 @@
-/** biome-ignore-all lint/correctness/noUnusedVariables: type-display fixtures read by LanguageService */
+/** biome-ignore-all lint/correctness/noUnusedVariables: type-display fixtures read by the TypeScript API */
 import { describe, expect, it } from 'vitest'
 import { SM2_DEFAULT_WEIGHTS, SM2Model } from './sm2.test.js'
 

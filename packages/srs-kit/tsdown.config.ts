@@ -20,6 +20,7 @@ const shared = {
       'src/chrono/presets/temporal-instant/index.ts',
     'scheduler/index': 'src/scheduler/index.ts',
   },
+  tsconfig: 'tsconfig.build.json',
   dts: { sourcemap: true },
   clean: true,
   sourcemap: true,
