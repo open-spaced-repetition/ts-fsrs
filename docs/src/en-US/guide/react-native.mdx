@@ -104,7 +104,139 @@ Hermes has no built-in `Temporal`. If you use [`temporalInstantChrono`](./chrono
 
 ## Training FSRS parameters
 
-Train parameters on your server with the [Optimizer](./optimizer) and send the resulting `weights` to the app, where `DefaultScheduler({ weights })` uses them. The training binding has not been tested in React Native.
+To use FSRS-7 weights trained by the [Optimizer](./optimizer), pass the 34 weights to `DefaultScheduler({ version: 'FSRS-7', weights })` when creating the app’s scheduler. The scheduler runs in JavaScript. In Expo SDK 58 and bare React Native 0.88.1, Metro fails to bundle the Optimizer’s native entry point for iOS because it imports the Node.js built-in module named `module`.
+
+On an iPhone 16 Pro running iOS 27.2.1, Expo Go 58.0.8 ran the review example in Hermes, where `typeof WebAssembly` returned `"undefined"`. To run the single-threaded WASI binding on that device, we used `react-native-webview` 14.0.1. Its iOS WebView runs JavaScript and WebAssembly in WebKit.
+
+The single-threaded WASI binding computes synchronously on the calling thread and returns a Promise for the weights. Run it in a dedicated Web Worker inside the WebView so the app can display progress during training. The converter returns training items and a matching card ID for each item. Pass both to `instance.exports.computeParameters` and use the same model version for conversion and training.
+
+On the test iPhone, the progress callback counted samples processed across epochs. With 113,937 samples and two epochs, the final count was 227,874. All 34 weights from this run differed from the FSRS-7 defaults returned for an empty training set.
+
+### Run the training example
+
+Start with a blank Expo SDK 58 app that uses `App.js` as its root component. In a clean npm 11.20.0 install, `@open-spaced-repetition/binding-wasm32-wasip1` 0.6.3 resolves `@emnapi/core` and `@emnapi/runtime` to 2.0.0-beta.3, while its loader, `@napi-rs/wasm-runtime` 1.2.6, resolves both to 1.11.3. With this combination, `createInstance` fails with `this.bridge.setLastError is not a function`. Set the npm overrides below to pin the loader’s copies of both dependencies to 2.0.0-beta.3, then install the WebView and the single-threaded binding from the app directory.
+
+```sh
+npm pkg set 'overrides.@napi-rs/wasm-runtime.@emnapi/core=2.0.0-beta.3' 'overrides.@napi-rs/wasm-runtime.@emnapi/runtime=2.0.0-beta.3'
+npx expo install react-native-webview
+npm install @open-spaced-repetition/binding-wasm32-wasip1@0.6.3
+npm install --save-dev esbuild
+```
+
+Create these three files in the app directory. The worker generates a synthetic CSV with millisecond timestamps, stable card IDs, ratings from 1 to 4, and an initial learning review per card. To use your own review log, pass its UTF-8 bytes to the same converter and choose the timezone and study-day rollover that match your collection.
+
+```js title="training-worker.js"
+import { createInstance } from '@open-spaced-repetition/binding-wasm32-wasip1/workerd'
+import bytes from '@open-spaced-repetition/binding-wasm32-wasip1/wasm'
+
+function exampleCsv() {
+  const rows = ['review_time,card_id,review_rating,review_duration,review_state']
+  for (let card = 1; card <= 2000; card++) {
+    for (let review = 0; review < 8; review++) {
+      const day = review * (1 + card % 7)
+      const time = Date.UTC(2025, 0, 1 + day, 12) + card
+      const rating = (card + review) % 5 === 0 ? 1 : 3
+      rows.push([time, card, rating, 1200, review === 0 ? 0 : 2].join(','))
+    }
+  }
+  return new TextEncoder().encode(rows.join('\n'))
+}
+
+async function train() {
+  const instance = await createInstance(await WebAssembly.compile(bytes))
+  try {
+    const binding = instance.exports
+    const { items, cardIds } = binding.convertCsvToFsrsItemsWithCardIds(
+      exampleCsv(), 4, 'UTC', 'FSRS-7'
+    )
+    const weights = await binding.computeParameters(items, {
+      cardIds,
+      modelVersion: 'FSRS-7',
+      enableShortTerm: true,
+      trainingConfig: {
+        numEpochs: 2, batchSize: 512, seed: 2023,
+        maxSeqLen: 256, learningRate: 0.04, gamma: 1,
+      },
+      progress(current, total) {
+        self.postMessage({ stage: 'Training', samples: items.length, current, total })
+      },
+    })
+    self.postMessage({ stage: 'Complete', samples: items.length, weights })
+  } finally {
+    await instance.dispose()
+  }
+}
+
+train().catch(error => self.postMessage({ stage: 'Error', message: String(error) }))
+```
+
+Before starting Metro, run the build script below. It bundles the worker, the loader, and the WASM bytes into one JavaScript program, then writes that program as a string in `training-source.json`. Metro includes the JSON file when it bundles `App.js`.
+
+```js title="prepare-worker.mjs"
+import { writeFile } from 'node:fs/promises'
+import { build } from 'esbuild'
+
+const result = await build({
+  entryPoints: ['training-worker.js'],
+  bundle: true,
+  platform: 'browser',
+  format: 'iife',
+  loader: { '.wasm': 'binary' },
+  write: false,
+})
+await writeFile('training-source.json', JSON.stringify(result.outputFiles[0].text))
+```
+
+The WebView creates a dedicated Web Worker from the local bundle. It forwards the worker's progress, weights, or error to React Native, which renders the latest message. The worker and WebView run in WebKit. The React Native component runs in Hermes.
+
+```jsx title="App.js"
+import React, { useState } from 'react'
+import { SafeAreaView, ScrollView, Text } from 'react-native'
+import { WebView } from 'react-native-webview'
+import workerSource from './training-source.json'
+
+const script = JSON.stringify(workerSource).replace(/</g, '\\u003c')
+const page = { html: `<script>
+  const send = value => window.ReactNativeWebView.postMessage(JSON.stringify(value))
+  try {
+    const url = URL.createObjectURL(new Blob([${script}], { type: 'text/javascript' }))
+    const worker = new Worker(url)
+    worker.onmessage = event => send(event.data)
+    worker.onerror = event => send({ stage: 'Error', message: event.message })
+  } catch (error) {
+    send({ stage: 'Error', message: String(error) })
+  }
+</script>` }
+
+export default function App() {
+  const [status, setStatus] = useState({ stage: 'Preparing worker' })
+  return (
+    <SafeAreaView style={{ flex: 1 }}>
+      <ScrollView contentContainerStyle={{ padding: 20 }}>
+        <Text>{status.stage}</Text>
+        {status.samples != null && <Text>Training samples: {status.samples}</Text>}
+        {status.total != null && <Text>Progress: {status.current} / {status.total}</Text>}
+        {status.weights && <Text selectable>{JSON.stringify(status.weights)}</Text>}
+        {status.message && <Text selectable>{status.message}</Text>}
+      </ScrollView>
+      <WebView
+        source={page}
+        originWhitelist={['*']}
+        style={{ flex: 0, height: 1 }}
+        onMessage={event => setStatus(JSON.parse(event.nativeEvent.data))}
+        onError={event => setStatus({ stage: 'Error', message: event.nativeEvent.description })}
+      />
+    </SafeAreaView>
+  )
+}
+```
+
+Run the following commands and open the project in Expo Go. On a physical iPhone, sign in to the same Expo account in the CLI and Expo Go. The synthetic example produces 14,000 training samples and displays 34 FSRS-7 weights on completion.
+
+```sh
+node prepare-worker.mjs
+npx expo start --go
+```
 
 :::note Compatibility
 The [Quick start](./quick-start) and [Chrono](./chrono/date) examples give the documented results on Expo SDK 58, React Native 0.88.1 and Hermes (iOS simulator, Release build) with `ts-fsrs` 6.0.1. Android was not tested.

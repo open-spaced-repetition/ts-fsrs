@@ -21,6 +21,8 @@ Use it when you need:
 
 - Node.js `>=24`
 
+The native entry point loads a Node-API addon. The Android arm64 package, `@open-spaced-repetition/binding-android-arm64`, provides a binary for Node-API hosts on Android. React Native apps can use weights computed on a Node.js server. On iOS, the single-threaded WASI package can also run inside a WebKit WebView. See the [React Native and Expo guide](https://open-spaced-repetition.github.io/ts-fsrs/guide/react-native#training-fsrs-parameters) for setup and usage.
+
 ## Installation
 
 ```bash
