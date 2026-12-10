@@ -21,6 +21,8 @@
 
 - Node.js `>=24`
 
+原生入口点会加载一个 Node-API 插件。Android arm64 包 `@open-spaced-repetition/binding-android-arm64` 为 Android 上的 Node-API 宿主提供了二进制文件。React Native 应用可以使用在 Node.js 服务器上计算的权重。在 iOS 上，单线程 WASI 包也可以在 WebKit WebView 中运行。安装与使用方法请参阅 [React Native 与 Expo 指南](https://open-spaced-repetition.github.io/ts-fsrs/zh-CN/guide/react-native#训练-fsrs-参数)。
+
 ## 安装
 
 ```bash

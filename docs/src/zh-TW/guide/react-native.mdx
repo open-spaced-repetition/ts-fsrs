@@ -1,0 +1,243 @@
+---
+title: React Native 與 Expo
+description: 在 React Native 或 Expo 應用程式中安裝 ts-fsrs、透過按鈕點擊複習卡片，並在工作階段之間儲存卡片
+---
+
+import { PackageManagerTabs } from '@rspress/core/theme'
+
+# React Native 與 Expo
+
+`ts-fsrs` 可在採用 Hermes 引擎的 React Native 與 Expo 應用程式中執行，並提供與 Web 端相同的 API。
+
+## 安裝
+
+<PackageManagerTabs command="install ts-fsrs" />
+
+在 Expo 專案中，你也可以執行 `npx expo install ts-fsrs`。無需設定 Metro。
+
+## 建立排程器
+
+`DefaultScheduler` 會回傳一個 Promise，因此請在獨立模組中建立一次，並在整個應用程式中共用：
+
+```ts title="scheduler.ts"
+import { DefaultScheduler } from 'ts-fsrs'
+
+// Create the scheduler once and share it across the app.
+export const schedulerPromise = DefaultScheduler({ desiredRetention: 0.9 })
+
+export type Scheduler = Awaited<typeof schedulerPromise>
+export type Card = ReturnType<Scheduler['newCard']>
+```
+
+使用 `scheduler.newCard({ cardId, now: new Date() })` 為每個新項目建立卡片。
+
+## 複習卡片
+
+此元件會顯示卡片何時到期，並在使用者按下評分按鈕時對其進行複習：
+
+```tsx title="ReviewButtons.tsx"
+import { useEffect, useState } from 'react'
+import { Button, Text, View } from 'react-native'
+import { type Grade, Rating } from 'ts-fsrs'
+import { type Card, type Scheduler, schedulerPromise } from './scheduler'
+
+const buttons: [string, Grade][] = [
+  ['Again', Rating.Again],
+  ['Hard', Rating.Hard],
+  ['Good', Rating.Good],
+  ['Easy', Rating.Easy],
+]
+
+export function ReviewButtons({
+  card,
+  onReviewed,
+}: {
+  card: Card
+  onReviewed: (next: Card) => void
+}) {
+  const [scheduler, setScheduler] = useState<Scheduler>()
+
+  useEffect(() => {
+    schedulerPromise.then(setScheduler)
+  }, [])
+
+  if (!scheduler) return null
+
+  const review = (grade: Grade) => {
+    const result = scheduler.review({ card, grade, now: new Date() })
+    // Save result.card and result.revlog to your storage here.
+    onReviewed(result.card)
+  }
+
+  return (
+    <View>
+      <Text>Due: {card.dueAt.toLocaleString()}</Text>
+      {buttons.map(([title, grade]) => (
+        <Button key={title} title={title} onPress={() => review(grade)} />
+      ))}
+    </View>
+  )
+}
+```
+
+`review()` 不會修改你傳入的卡片。請保留回傳的 `result.card`，並在下次複習時使用。
+
+## 儲存卡片
+
+排程器不會替你儲存任何資料。卡片是一般物件，因此你可以將它們儲存在任何儲存空間中，例如 SQLite 或 AsyncStorage。如果以 JSON 格式儲存，`dueAt` 與 `lastReviewAt` 日期在取回時會變成字串，而排程器會拒絕接收它們。載入卡片時，請將它們轉換回 `Date`：
+
+```ts title="scheduler.ts"
+// JSON turns Date fields into strings; turn them back before scheduling.
+export function cardFromJSON(json: string): Card {
+  const card = JSON.parse(json)
+  return {
+    ...card,
+    dueAt: new Date(card.dueAt),
+    lastReviewAt: card.lastReviewAt ? new Date(card.lastReviewAt) : null,
+  }
+}
+```
+
+## Temporal
+
+Hermes 沒有內建 `Temporal`。如果你使用 [`temporalInstantChrono`](./chrono/temporal-instant)，請安裝 `temporal-polyfill`，並在應用程式進入點檔案頂部匯入一次 `temporal-polyfill/global`。預設的 Date chrono 不需要它。
+
+## 訓練 FSRS 參數
+
+若要使用由[最佳化工具](./optimizer)訓練得到的 FSRS-7 權重，請在建立應用程式的排程器時，將這 34 個權重傳入 `DefaultScheduler({ version: 'FSRS-7', weights })`。排程器會在 JavaScript 中執行。在 Expo SDK 58 與 bare React Native 0.88.1 中，由於最佳化工具的原生進入點匯入了名為 `module` 的 Node.js 內建模組，Metro 無法為 iOS 打包該進入點。
+
+在執行 iOS 27.2.1 的 iPhone 16 Pro 上，Expo Go 58.0.8 在 Hermes 中執行複習範例時，`typeof WebAssembly` 回傳了 `"undefined"`。為了在該裝置上執行單執行緒 WASI 綁定，我們使用了 `react-native-webview` 14.0.1。其 iOS WebView 會在 WebKit 中執行 JavaScript 與 WebAssembly。
+
+單執行緒 WASI 綁定會在呼叫執行緒上同步計算，並回傳一個解析為權重的 Promise。請在 WebView 內的專用 Web Worker 中執行它，以便應用程式在訓練期間顯示進度。轉換器會回傳訓練項目以及每個項目對應的卡片 ID。請將兩者傳入 `instance.exports.computeParameters`，並在轉換與訓練時使用相同的模型版本。
+
+在測試用的 iPhone 上，進度回呼統計了跨 epoch 處理的樣本數。對於 113,937 個樣本與兩個 epoch，最終計數為 227,874。這次執行產出的全部 34 個權重，皆不同於空訓練集所回傳的 FSRS-7 預設值。
+
+### 執行訓練範例
+
+從一個以 `App.js` 作為根元件的空白 Expo SDK 58 應用程式開始。使用 npm 11.20.0 執行全新安裝時，`@open-spaced-repetition/binding-wasm32-wasip1` 0.6.3 會將 `@emnapi/core` 與 `@emnapi/runtime` 解析為 2.0.0-beta.3，而其載入器 `@napi-rs/wasm-runtime` 1.2.6 則會將兩者都解析為 1.11.3。在此組合下，`createInstance` 會因 `this.bridge.setLastError is not a function` 而失敗。請先設定下方的 npm overrides，將載入器所使用的這兩個相依套件固定為 2.0.0-beta.3，然後再從應用程式目錄中安裝 WebView 與單執行緒綁定。
+
+```sh
+npm pkg set 'overrides.@napi-rs/wasm-runtime.@emnapi/core=2.0.0-beta.3' 'overrides.@napi-rs/wasm-runtime.@emnapi/runtime=2.0.0-beta.3'
+npx expo install react-native-webview
+npm install @open-spaced-repetition/binding-wasm32-wasip1@0.6.3
+npm install --save-dev esbuild
+```
+
+在應用程式目錄中建立以下三個檔案。Worker 會產生一份合成 CSV，包含毫秒時間戳記、穩定的卡片 ID、1 到 4 的評分，以及每張卡片一筆初始學習複習記錄。若要使用你自己的複習記錄，請將其 UTF-8 位元組傳入同一轉換器，並選擇與你的集合相符的時區與學習日換日時間。
+
+```js title="training-worker.js"
+import { createInstance } from '@open-spaced-repetition/binding-wasm32-wasip1/workerd'
+import bytes from '@open-spaced-repetition/binding-wasm32-wasip1/wasm'
+
+function exampleCsv() {
+  const rows = ['review_time,card_id,review_rating,review_duration,review_state']
+  for (let card = 1; card <= 2000; card++) {
+    for (let review = 0; review < 8; review++) {
+      const day = review * (1 + card % 7)
+      const time = Date.UTC(2025, 0, 1 + day, 12) + card
+      const rating = (card + review) % 5 === 0 ? 1 : 3
+      rows.push([time, card, rating, 1200, review === 0 ? 0 : 2].join(','))
+    }
+  }
+  return new TextEncoder().encode(rows.join('\n'))
+}
+
+async function train() {
+  const instance = await createInstance(await WebAssembly.compile(bytes))
+  try {
+    const binding = instance.exports
+    const { items, cardIds } = binding.convertCsvToFsrsItemsWithCardIds(
+      exampleCsv(), 4, 'UTC', 'FSRS-7'
+    )
+    const weights = await binding.computeParameters(items, {
+      cardIds,
+      modelVersion: 'FSRS-7',
+      enableShortTerm: true,
+      trainingConfig: {
+        numEpochs: 2, batchSize: 512, seed: 2023,
+        maxSeqLen: 256, learningRate: 0.04, gamma: 1,
+      },
+      progress(current, total) {
+        self.postMessage({ stage: 'Training', samples: items.length, current, total })
+      },
+    })
+    self.postMessage({ stage: 'Complete', samples: items.length, weights })
+  } finally {
+    await instance.dispose()
+  }
+}
+
+train().catch(error => self.postMessage({ stage: 'Error', message: String(error) }))
+```
+
+啟動 Metro 前，請先執行下方的建置指令碼。它會將 Worker、載入器與 WASM 位元組打包成單一 JavaScript 程式，再將該程式以字串形式寫入 `training-source.json`。Metro 打包 `App.js` 時會納入這個 JSON 檔案。
+
+```js title="prepare-worker.mjs"
+import { writeFile } from 'node:fs/promises'
+import { build } from 'esbuild'
+
+const result = await build({
+  entryPoints: ['training-worker.js'],
+  bundle: true,
+  platform: 'browser',
+  format: 'iife',
+  loader: { '.wasm': 'binary' },
+  write: false,
+})
+await writeFile('training-source.json', JSON.stringify(result.outputFiles[0].text))
+```
+
+WebView 會從本地打包產物建立一個專用 Web Worker。它會將 Worker 的進度、權重或錯誤轉發給 React Native，並由 React Native 呈現最新訊息。Worker 與 WebView 皆執行於 WebKit 中，而 React Native 元件則執行於 Hermes 中。
+
+```jsx title="App.js"
+import React, { useState } from 'react'
+import { SafeAreaView, ScrollView, Text } from 'react-native'
+import { WebView } from 'react-native-webview'
+import workerSource from './training-source.json'
+
+const script = JSON.stringify(workerSource).replace(/</g, '\\u003c')
+const page = { html: `<script>
+  const send = value => window.ReactNativeWebView.postMessage(JSON.stringify(value))
+  try {
+    const url = URL.createObjectURL(new Blob([${script}], { type: 'text/javascript' }))
+    const worker = new Worker(url)
+    worker.onmessage = event => send(event.data)
+    worker.onerror = event => send({ stage: 'Error', message: event.message })
+  } catch (error) {
+    send({ stage: 'Error', message: String(error) })
+  }
+</script>` }
+
+export default function App() {
+  const [status, setStatus] = useState({ stage: 'Preparing worker' })
+  return (
+    <SafeAreaView style={{ flex: 1 }}>
+      <ScrollView contentContainerStyle={{ padding: 20 }}>
+        <Text>{status.stage}</Text>
+        {status.samples != null && <Text>Training samples: {status.samples}</Text>}
+        {status.total != null && <Text>Progress: {status.current} / {status.total}</Text>}
+        {status.weights && <Text selectable>{JSON.stringify(status.weights)}</Text>}
+        {status.message && <Text selectable>{status.message}</Text>}
+      </ScrollView>
+      <WebView
+        source={page}
+        originWhitelist={['*']}
+        style={{ flex: 0, height: 1 }}
+        onMessage={event => setStatus(JSON.parse(event.nativeEvent.data))}
+        onError={event => setStatus({ stage: 'Error', message: event.nativeEvent.description })}
+      />
+    </SafeAreaView>
+  )
+}
+```
+
+執行以下指令並在 Expo Go 中開啟專案。在實體 iPhone 上，請於 CLI 與 Expo Go 中登入同一個 Expo 帳號。此合成範例會產生 14,000 筆訓練樣本，並在完成後顯示 34 個 FSRS-7 權重。
+
+```sh
+node prepare-worker.mjs
+npx expo start --go
+```
+
+:::note 相容性
+在使用 `ts-fsrs` 6.0.1 的 Expo SDK 58、React Native 0.88.1 與 Hermes（iOS 模擬器，Release 建置）環境中，[快速開始](./quick-start)與 [Chrono](./chrono/date) 範例皆產生文件所述的結果。尚未測試 Android。
+:::

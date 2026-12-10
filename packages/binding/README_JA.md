@@ -21,6 +21,8 @@
 
 - Node.js `>=24`
 
+ネイティブエントリポイントは Node-API アドオンを読み込みます。Android arm64 用パッケージ `@open-spaced-repetition/binding-android-arm64` は、Android 上の Node-API ホスト向けバイナリを提供します。React Native アプリでは、Node.js サーバー上で計算した重みを利用できます。iOS では、シングルスレッドの WASI パッケージを WebKit WebView 内で実行することもできます。セットアップと使用方法については、[React Native と Expo ガイド](https://open-spaced-repetition.github.io/ts-fsrs/ja-JP/guide/react-native#fsrs-パラメーターの学習)を参照してください。
+
 ## インストール
 
 ```bash
