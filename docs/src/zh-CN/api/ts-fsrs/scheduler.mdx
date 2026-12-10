@@ -4,6 +4,7 @@ description: defineScheduler.create 与 DefaultScheduler 返回的调度器实�
 ---
 
 import RunCode from '../../../components/RunCode'
+import reviewInputCode from '@/snippets/run-code/api/ts-fsrs/review-input.ts?raw'
 import schedulerCode from '@/snippets/run-code/api/ts-fsrs/scheduler.ts?raw'
 
 # Scheduler
@@ -15,16 +16,27 @@ import schedulerCode from '@/snippets/run-code/api/ts-fsrs/scheduler.ts?raw'
 | 方法 | 签名 | 返回值 |
 | --- | --- | --- |
 | `newCard` | `newCard(input?)` | 处于默认状态的一张卡片。 |
-| `review` | `review({ card, grade, now? })` | 本次复习的 `{ card, revlog }`。 |
-| `forward` | `forward({ history, initialCard? })` | 从 `initialCard`（未传入时在第一条复习时间创建新卡片）开始按顺序重放 `{ rating, reviewTime }` 历史，每条历史返回一个 `{ card, revlog }`。历史为空时返回 `[]`。 |
-| `preview` | `preview({ card, now? })` | 按数值升序针对 `scheduler.ratings.preview` 中的每个评分产生一个 `{ grade, card, revlog }` 的惰性可迭代对象（默认包含 FSRS 的四个评分）。 |
+| `review` | `review({ card, grade, now?, ...reviewInput })` | 本次复习的 `{ card, revlog }`。 |
+| `forward` | `forward({ history, initialCard? })` | 从 `initialCard`（未传入时在第一条复习时间创建新卡片）开始按顺序重放 `{ rating, reviewTime, ...reviewInput }` 历史，每条历史返回一个 `{ card, revlog }`。历史为空时返回 `[]`。 |
+| `preview` | `preview({ card, now?, ...reviewInput })` | 按数值升序针对 `scheduler.ratings.preview` 中的每个评分产生一个 `{ grade, card, revlog }` 的惰性可迭代对象（默认包含 FSRS 的四个评分）。 |
 | `rollback` | `rollback({ card, revlog })` | 复习前的卡片，依据其保存的 revlog。 |
 | `forget` | `forget({ card, now? })` | 重置回默认状态的一张卡片。 |
-| `nextInterval` | `nextInterval(memoryState, desiredRetention, { card, grade, elapsedDays })` | 接收已计算的评分后记忆状态，通过 `handlers.nextInterval` 返回天数，不执行 review 处理函数，也不推进卡片或 chrono。 |
+| `nextInterval` | `nextInterval(memoryState, desiredRetention, { card, grade, elapsedDays, ...reviewInput })` | 接收已计算的评分后记忆状态，通过 `handlers.nextInterval` 返回天数，不执行 review 处理函数，也不推进卡片或 chrono。 |
 
 `review` 与 `preview` 从不修改输入的卡片，而是返回新卡片。`rollback` 接受一次复习的 `{ card, revlog }`，并恢复复习前的卡片。`review`、`nextInterval`、`forward` 以及 revlog 解析都会使用 `scheduler.ratings.gradeSchema` 校验评分（手动评分或评分方案外的值会抛出 `SRSSchemaError`）；`forward` 会在调用 `model.step` 前先校验全部历史项的评分。
 
 调用 `forward()` 时，`history` 须按时间顺序排列；在 `forward()` 返回前（包括模型和中间件回调中），不要修改该数组及其条目。
+
+## 单次复习输入（`reviewInput`）
+
+当模型或任意中间件声明了 `schema.reviewInput` 时：在 `review` 与 `preview` 的顶层传入这些字段（`preview` 解析一次并在所有候选评分间共享）；在独立调用 `nextInterval` 时于**第三个参数**传入；在 `forward` 中则须在**每条 `history` 项**上显式传入。`newCard`、`forget` 与 `rollback` 不接受 `reviewInput`。
+
+```ts twoslash file="../../../snippets/run-code/api/ts-fsrs/review-input.ts"
+```
+
+<RunCode code={reviewInputCode} />
+
+在上面的示例中，`hintUsed: true` 将稳定性保持为 `1`，`boost: 2` 将间隔翻倍（`reviewDue: "2026-01-03T00:00:00.000Z"`、`queriedDays: 2`）；`forward` 传入 `hintUsed: false` 时稳定性翻倍（`forwardStability: 2`）。
 
 ## 评分方案（`scheduler.ratings`）
 

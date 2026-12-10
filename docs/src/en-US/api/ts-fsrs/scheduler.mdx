@@ -4,6 +4,7 @@ description: Reference for the scheduler instance that defineScheduler.create an
 ---
 
 import RunCode from '../../../components/RunCode'
+import reviewInputCode from '@/snippets/run-code/api/ts-fsrs/review-input.ts?raw'
 import schedulerCode from '@/snippets/run-code/api/ts-fsrs/scheduler.ts?raw'
 
 # Scheduler
@@ -15,18 +16,29 @@ import schedulerCode from '@/snippets/run-code/api/ts-fsrs/scheduler.ts?raw'
 | Method | Signature | Returns |
 | --- | --- | --- |
 | `newCard` | `newCard(input?)` | A card in its default state. |
-| `review` | `review({ card, grade, now? })` | `{ card, revlog }` for the review. |
-| `forward` | `forward({ history, initialCard? })` | Returns a `{ card, revlog }` for each `{ rating, reviewTime }` history item, replayed in order from `initialCard` (or a new card at the first review time). An empty history returns `[]`. |
-| `preview` | `preview({ card, now? })` | A lazy iterable of `{ grade, card, revlog }` for each grade in `scheduler.ratings.preview` in ascending value order (all four FSRS grades by default). |
+| `review` | `review({ card, grade, now?, ...reviewInput })` | `{ card, revlog }` for the review. |
+| `forward` | `forward({ history, initialCard? })` | Returns a `{ card, revlog }` for each `{ rating, reviewTime, ...reviewInput }` history item, replayed in order from `initialCard` (or a new card at the first review time). An empty history returns `[]`. |
+| `preview` | `preview({ card, now?, ...reviewInput })` | A lazy iterable of `{ grade, card, revlog }` for each grade in `scheduler.ratings.preview` in ascending value order (all four FSRS grades by default). |
 | `rollback` | `rollback({ card, revlog })` | The card before a review, using its saved revlog. |
 | `forget` | `forget({ card, now? })` | A card reset through its defaults. |
-| `nextInterval` | `nextInterval(memoryState, desiredRetention, { card, grade, elapsedDays })` | Uses an already computed post-rating memory state and returns days through `handlers.nextInterval`. It does not run review handlers or advance the card or chrono. |
+| `nextInterval` | `nextInterval(memoryState, desiredRetention, { card, grade, elapsedDays, ...reviewInput })` | Uses an already computed post-rating memory state and returns days through `handlers.nextInterval`. It does not run review handlers or advance the card or chrono. |
 
 `review` and `preview` never mutate their input card; they return new cards. `rollback` takes a review's `{ card, revlog }` and restores the pre-review card.
 
 `review`, `nextInterval`, `forward`, and revlog validate grades with `scheduler.ratings.gradeSchema` (rejecting manual or out-of-scale ratings by throwing `SRSSchemaError`); `forward` validates the rating of every history item before running `model.step`.
 
 To use `forward()`, pass `history` in chronological order, and keep the array and its entries unchanged until `forward()` returns, including from inside model and middleware callbacks.
+
+## Per-review input (`reviewInput`)
+
+When the model or any middleware declares `schema.reviewInput`, pass those fields at the top level of `review` and `preview` (parsed once and shared across all preview grades), in the **third argument** of standalone `nextInterval`, and explicitly on **each `history` item** of `forward`. `newCard`, `forget`, and `rollback` do not accept `reviewInput`.
+
+```ts twoslash file="../../../snippets/run-code/api/ts-fsrs/review-input.ts"
+```
+
+<RunCode code={reviewInputCode} />
+
+In this example, `hintUsed: true` keeps stability at `1` while `boost: 2` doubles the interval (`reviewDue: "2026-01-03T00:00:00.000Z"`, `queriedDays: 2`), and `forward` with `hintUsed: false` doubles stability (`forwardStability: 2`).
 
 ## Rating scale (`scheduler.ratings`)
 
