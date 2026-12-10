@@ -13,9 +13,8 @@ This repository contains:
 - Node.js `>=24` (use Node.js 26 from `.nvmrc` for repository development)
 - `pnpm` via Corepack
 - Rust stable with `clippy` and `rustfmt` when working on `packages/binding`
-- `wasi-sdk` when building the WASI target for `packages/binding`
 
-If you are contributing to `packages/binding`, we recommend using the Dev Container instead of setting up the Rust + WASI toolchain manually on your host machine. The container already includes the dependencies needed to build the WASI artifacts correctly.
+If you are contributing to `packages/binding`, we recommend using the Dev Container instead of setting up the Rust toolchain manually on your host machine. The container already includes the dependencies needed to build the WASI artifacts correctly.
 
 ## Local Setup
 
@@ -35,11 +34,11 @@ corepack enable pnpm
 pnpm install --frozen-lockfile
 ```
 
-If you are working on `packages/binding`, you must also install `wasi-sdk`. Without it, the WASI target may fail to compile correctly.
+If you are working on `packages/binding`, also run `rustup target add wasm32-wasip1` to build the WASI target.
 
 ### Option 2: Dev Container
 
-The repository includes a VS Code Dev Container configuration. This is the recommended way to work on `packages/binding`, because it provides a consistent setup for Node.js, pnpm, Rust, WASM, `wasi-sdk`, and the binding package toolchain.
+The repository includes a VS Code Dev Container configuration. This is the recommended way to work on `packages/binding`, because it provides a consistent setup for Node.js, pnpm, Rust, WASM, and the binding package toolchain.
 
 To start it in VS Code:
 

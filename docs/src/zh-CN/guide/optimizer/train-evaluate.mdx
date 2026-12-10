@@ -11,7 +11,7 @@ import optimizerCardIdsCode from '@/snippets/run-code/optimizer-card-ids.ts?raw'
 
 训练通过几次 binding 调用把复习历史跑完。输入是一份复习日志 CSV；输出是可直接交给 `DefaultScheduler` 或自定义 `defineScheduler` 的权重数组。
 
-示例导入 `@open-spaced-repetition/binding`。在 Node 中是原生 napi 模块；在浏览器中解析为 WASI Preview 1 的 wasm 构建（多线程说明见[训练器概览](./index)）。
+示例导入 `@open-spaced-repetition/binding`。在 Node 中是原生 napi 模块；在浏览器中解析为 WASI Preview 1 的 wasm 构建（COOP/COEP 说明见[训练器概览](./index)）。
 
 ## 把复习日志转成项
 
@@ -55,9 +55,9 @@ const weights = await computeParameters(items, {
 })
 ```
 
-`computeParameters` 和 `evaluateWithTimeSeriesSplits` 在所有构建中都返回 Promise。原生 binding 通过后台任务执行；两个 WASI Preview 1 目标（`wasm32-wasip1` 和 `wasm32-wasip1-threads`）都在调用线程中同步计算，再将结果包装成 Promise。浏览器中应从专用 Worker 调用，避免阻塞页面；Worker 可以在进度回调中通过 `postMessage` 向页面发送进度。
+`computeParameters` 和 `evaluateWithTimeSeriesSplits` 在所有构建中都返回 Promise。原生 binding 通过后台任务执行；WASI Preview 1 目标（`wasm32-wasip1`）在调用线程中同步计算，再将结果包装成 Promise。浏览器中应从专用 Worker 调用，避免阻塞页面；Worker 可以在进度回调中通过 `postMessage` 向页面发送进度。
 
-在两个 WASI p1 目标中，`progress(current, total)` 会在每个训练 batch 完成后同步调用；`evaluateWithTimeSeriesSplits` 则在每个 split 完成后回调。返回 `false` 会停止操作并拒绝其 Promise；回调抛出异常也会拒绝 Promise。数据不足等跳过 batch 训练的情况不会产生训练进度回调。`timeout` 是原生进度轮询间隔，单位为毫秒，并非训练超时时限；WASI p1 会忽略它。
+在 WASI p1 目标中，`progress(current, total)` 会在每个训练 batch 完成后同步调用；`evaluateWithTimeSeriesSplits` 则在每个 split 完成后回调。返回 `false` 会停止操作并拒绝其 Promise；回调抛出异常也会拒绝 Promise。数据不足等跳过 batch 训练的情况不会产生训练进度回调。`timeout` 是原生进度轮询间隔，单位为毫秒，并非训练超时时限；WASI p1 会忽略它。
 
 `enableSchedPenalties` 可选，默认为 `false`。设为 `true` 会在训练损失中加入 FSRS-7 的间隔增长和短间隔惩罚。它也适用于 `evaluateWithTimeSeriesSplits` 内部的训练，FSRS-6 会忽略此选项；它不改变调度公式。
 

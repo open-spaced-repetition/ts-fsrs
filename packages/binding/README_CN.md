@@ -58,7 +58,7 @@ console.log(parameters)
 
 请为 `convertCsvToFsrsItems(data, nextDayStartsAt, timezoneOrOffset, modelVersion)` 和 `computeParameters` 传入相同的 `modelVersion`。默认 FSRS7 按当地换日边界之间的实际学习日长度（包含夏令时）计算小数天，保留当天内的间隔；显式选择 FSRS6 时使用整数学习日。
 
-使用任一 WASI Preview 1 目标（`wasm32-wasip1` 或 `wasm32-wasip1-threads`）时，`computeParameters` 和 `evaluateWithTimeSeriesSplits` 会在当前 Worker 中同步执行，完成后的结果再包装成 `Promise` 以保持 API 兼容。在浏览器应用中，请从独立的 Worker 调用这些方法，避免阻塞主线程。该模式支持进度回调；回调返回 `false` 可以停止操作。
+使用 WASI Preview 1 目标（`wasm32-wasip1`）时，`computeParameters` 和 `evaluateWithTimeSeriesSplits` 会在当前 Worker 中同步执行，完成后的结果再包装成 `Promise` 以保持 API 兼容。在浏览器应用中，请从独立的 Worker 调用这些方法，避免阻塞主线程。该模式支持进度回调；回调返回 `false` 可以停止操作。
 
 ### CSV 时区参数
 
@@ -91,89 +91,59 @@ console.log(stepStats.recommendedRelearningSteps)
 
 如果你已经在 FSRS 中使用更多的间隔，请在修改间隔数量时保持谨慎。减少间隔可能会导致保留率显著下降，而 FSRS 也可能需要较长时间来适应新的间隔配置。
 
-## 动态初始化 WASI
+## 在浏览器中使用 WASI
 
-使用这套方式前，需要手动安装 WASI 资源包：
+安装 WASI 包，并在独立的 Worker 中导入：
 
 ```bash
-pnpm add @open-spaced-repetition/binding-wasm32-wasi
+pnpm add @open-spaced-repetition/binding-wasm32-wasip1
 ```
 
-在 Vite 中，可以通过 `?url` 导入 WASM 资源，通过 `?worker` 导入 worker，然后使用动态入口初始化优化器：
-
 ```ts
-import { initOptimizer } from '@open-spaced-repetition/binding/dynamic-wasi'
-import wasmUrl from '@open-spaced-repetition/binding-wasm32-wasi/fsrs-binding.wasm32-wasi.wasm?url'
-import WasiWorker from '@open-spaced-repetition/binding-wasm32-wasi/wasi-worker-browser.mjs?worker'
+// training.worker.ts
+import {
+  computeParameters,
+  FSRSBindingItem,
+  FSRSBindingReview,
+} from '@open-spaced-repetition/binding-wasm32-wasip1'
 
-const binding = await initOptimizer({
-  wasm: wasmUrl,
-  worker: () => new WasiWorker(),
-})
-
-const item = new binding.FSRSBindingItem([
-  new binding.FSRSBindingReview(3, 0),
-  new binding.FSRSBindingReview(4, 1),
+const item = new FSRSBindingItem([
+  new FSRSBindingReview(3, 0),
+  new FSRSBindingReview(4, 1),
 ])
 
-const parameters = await binding.computeParameters([item], {
+const parameters = await computeParameters([item], {
   enableShortTerm: true,
   numRelearningSteps: 1,
 })
 
-console.log(parameters)
+postMessage(parameters)
 ```
 
-如果你要在浏览器中部署这套方案，建议开启 cross-origin isolation，避免 worker 和 WASM 资源加载时出现跨域隔离问题。通常需要在页面响应头里同时设置：
-
-```http
-Cross-Origin-Opener-Policy: same-origin
-Cross-Origin-Embedder-Policy: require-corp
-```
-
-使用动态 WASI 在浏览器中训练参数的示例插件：
-
-- [FSRS Parameter Optimizer（Chrome Web Store）](https://chromewebstore.google.com/detail/fsrs-parameter-optimizer/hkbooedgcdmlhjgbljkgmdmfggklkmji)
-
-## 不使用动态加载的 WASI
-
-如果你不需要动态加载 WASI，也可以通过 pnpm 的 `supportedArchitectures` 让对应的 WASI 包自动安装：
-
-```json
-{
-  "pnpm": {
-    "supportedArchitectures": {
-      "cpu": ["current", "wasm32"]
-    }
-  }
-}
-```
-
-使用这种方式时，需要确保你的框架不会在预打包或摇树时把 `@open-spaced-repetition/binding` 连同 WASM 资源一起错误排除掉。
-
-例如：
-
-- 在 Next.js 中，把 `@open-spaced-repetition/binding` 加到 `serverExternalPackages`
-- 在 Vite 中，把 `@open-spaced-repetition/binding` 加到 `optimizeDeps.exclude`
+`wasm32-wasip1` 目标不需要 `SharedArrayBuffer`，也不需要 COOP/COEP 响应头。请确保框架不会以丢弃 WASM 资源的方式预打包该包。例如在 Vite 中：
 
 ```ts
 // vite.config.ts
 import { defineConfig } from 'vite'
 
 export default defineConfig({
+  worker: { format: 'es' },
   optimizeDeps: {
-    exclude: ['@open-spaced-repetition/binding'],
+    exclude: ['@open-spaced-repetition/binding-wasm32-wasip1'],
   },
 })
 ```
 
+在 Next.js 中，请把 `@open-spaced-repetition/binding` 加入 `serverExternalPackages`。
+
+在浏览器中运行 WASI 训练的插件示例：
+
+- [FSRS Parameter Optimizer (Chrome Web Store)](https://chromewebstore.google.com/detail/fsrs-parameter-optimizer/hkbooedgcdmlhjgbljkgmdmfggklkmji)
+
 ## 说明
 
-- **默认的 WASI 路径不支持 edge runtime。**
-- 在浏览器中使用时，建议显式打包 WASM 和 worker 资源。
-- 在浏览器中，建议设置 `Cross-Origin-Opener-Policy: same-origin` 和 `Cross-Origin-Embedder-Policy: require-corp`，避免 worker 和 WASM 资源因为跨域隔离问题而加载失败。
-- 上面的 Vite 示例需要显式安装 `@open-spaced-repetition/binding-wasm32-wasi`。
-- 如果你依赖 pnpm 的 `supportedArchitectures` 而不是动态加载，记得在需要时排除 `@open-spaced-repetition/binding` 的框架优化，避免 WASM 资源被错误移除。
+- 在 Cloudflare Workers/workerd 中，请配合 `/wasm` 模块使用 `@open-spaced-repetition/binding-wasm32-wasip1/workerd`。
+- 在浏览器中，请从独立的 Worker 调用训练与评估；它们会阻塞所在线程。
 - 如果你只需要调度功能，请使用 [`ts-fsrs`](https://www.npmjs.com/package/ts-fsrs)。
 
 ## 示例

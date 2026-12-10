@@ -12,9 +12,6 @@
     "test:coverage:ci": "pnpm run test:coverage"
   },
   "devDependencies": {
-    "@emnapi/core": "catalog:",
-    "@emnapi/runtime": "catalog:",
-    "@napi-rs/wasm-runtime": "catalog:",
     "tinybench": "^6.2.5",
     "vite": "^8.4.0",
     "vitest": "^5.1.2"
