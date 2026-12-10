@@ -12,6 +12,9 @@
     ".github/workflows/**"
   ],
   "ui": "tui",
+  "remoteCache": {
+    "signature": true
+  },
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
@@ -34,7 +37,10 @@
       "dependsOn": ["build"]
     },
     "@open-spaced-repetition/binding#build:wasm:threadless": {
-      "cache": false,
+      "outputs": [
+        "dist/fsrs-binding.wasip1*",
+        "dist/fsrs-binding.wasm32-wasip1.wasm"
+      ],
       "passThroughEnv": ["CARGO_BUILD_RUSTC_WRAPPER", "RUSTC_WRAPPER"]
     },
     "@ts-fsrs/website#prepare:packages": {
@@ -198,6 +204,7 @@
     },
     "@open-spaced-repetition/binding#check:rs": {
       "outputs": [],
+      "env": ["RUSTC_CACHEKEY"],
       "passThroughEnv": ["CARGO_BUILD_RUSTC_WRAPPER", "RUSTC_WRAPPER"]
     },
     "@open-spaced-repetition/binding#check:toml": {
