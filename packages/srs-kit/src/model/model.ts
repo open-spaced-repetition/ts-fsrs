@@ -8,6 +8,7 @@ import type {
 } from '@/primitives/rating-scale.js'
 import type {
   AnyObjectSchema,
+  AnyReviewInputSchema,
   AnySchema,
   BoundsPrefix,
   FlattenObject,
@@ -30,6 +31,12 @@ export interface ModelStepInput<
   readonly retrievability?: number
 }
 
+/** `step` input and `forward` item part of a model with `schema.reviewInput`. */
+export interface ModelReviewInput<ReviewInput extends object = object> {
+  /** The parsed fields, frozen and shared by every grade of one call. */
+  readonly reviewInput: Readonly<ReviewInput>
+}
+
 export interface ModelReview<G extends number = Grade> {
   readonly rating: G
   readonly deltaT: number
@@ -38,8 +45,9 @@ export interface ModelReview<G extends number = Grade> {
 export interface ModelForwardInput<
   MemoryState extends object,
   G extends number = Grade,
+  Review extends ModelReview<G> = ModelReview<G>,
 > {
-  readonly history: readonly ModelReview<G>[]
+  readonly history: readonly Review[]
   readonly initialState?: Readonly<MemoryState> | null
 }
 
@@ -66,6 +74,8 @@ export type BlankModelCoreEnv = {
   readonly forwardResult?: unknown
   /** Grades accepted by `step` and `forward`; omitted for the default `Grade`. */
   readonly grade?: number
+  /** Parsed `schema.reviewInput` fields; omitted when the model declares none. */
+  readonly reviewInput?: object
 }
 
 type ModelCoreConfig<Env extends BlankModelCoreEnv> = Env extends {
@@ -89,12 +99,24 @@ type ModelCoreGrade<Env extends BlankModelCoreEnv> =
       ? G
       : Grade
 
+// Adds nothing without `reviewInput`, keeping hovers unchanged; `any` accepts
+// any input, keeping cores that require it assignable to `AnyModelCore`.
+type ModelCoreReviewInput<Env extends BlankModelCoreEnv> =
+  IsAny<Env> extends true
+    ? any
+    : Env extends { readonly reviewInput: infer ReviewInput extends object }
+      ? IsAny<ReviewInput> extends true
+        ? any
+        : ModelReviewInput<ReviewInput>
+      : unknown
+
 export interface ModelCore<Env extends BlankModelCoreEnv = BlankModelCoreEnv> {
   readonly config: ModelCoreConfig<Env>
   readonly bounds: ModelBounds<Env['memoryState']>
   readonly algorithm: Env['algorithm']
   readonly step: (
-    input: ModelStepInput<Env['memoryState'], ModelCoreGrade<Env>>
+    input: ModelStepInput<Env['memoryState'], ModelCoreGrade<Env>> &
+      ModelCoreReviewInput<Env>
   ) => Env['memoryState']
   readonly nextInterval: (
     memoryState: Readonly<Env['memoryState']>,
@@ -105,7 +127,11 @@ export interface ModelCore<Env extends BlankModelCoreEnv = BlankModelCoreEnv> {
     elapsedDays: number
   ) => number
   readonly forward: (
-    input: ModelForwardInput<Env['memoryState'], ModelCoreGrade<Env>>
+    input: ModelForwardInput<
+      Env['memoryState'],
+      ModelCoreGrade<Env>,
+      ModelReview<ModelCoreGrade<Env>> & ModelCoreReviewInput<Env>
+    >
   ) => ModelForwardResult<Env>
 }
 
@@ -118,13 +144,26 @@ export type AnyModelCore = ModelCore<any>
 export type BlankModelSchema = {
   readonly config: AnySchema
   readonly memoryState: AnyObjectSchema
+  readonly reviewInput?: AnyReviewInputSchema
 }
+
+// `any` infers the `AnyReviewInputSchema` bound.
+type ModelReviewInputSchema<Schema extends BlankModelSchema> = Schema extends {
+  readonly reviewInput: infer ReviewInput extends AnyReviewInputSchema
+}
+  ? ReviewInput
+  : undefined
 
 export interface ModelSchema<
   Schema extends BlankModelSchema = BlankModelSchema,
 > {
   readonly config: Schema['config']
   readonly memoryState: Schema['memoryState']
+  /**
+   * Extra fields read next to the card and grade of scheduler inputs and
+   * passed to `step` as `reviewInput`; never stored on the card or revlog.
+   */
+  readonly reviewInput?: ModelReviewInputSchema<Schema>
 }
 
 export type ModelCreate<
@@ -157,12 +196,17 @@ export type ModelCreate<
 // `grade` carries over. Omitted keys add nothing, keeping hovers unchanged.
 type ModelCreateEnvExtras<Schema> =
   IsAny<Schema> extends true
-    ? { readonly grade: any }
+    ? { readonly grade: any; readonly reviewInput: any }
     : (Schema extends { readonly forwardResult: infer Result }
         ? { readonly forwardResult: Result }
         : unknown) &
         (Schema extends { readonly grade: infer G extends number }
           ? { readonly grade: G }
+          : unknown) &
+        (Schema extends {
+          readonly reviewInput: infer ReviewInput extends AnySchema
+        }
+          ? { readonly reviewInput: SchemaOutput<ReviewInput> }
           : unknown)
 
 export type BlankModelEnv = {
@@ -175,6 +219,8 @@ export type BlankModelEnv = {
   readonly grade?: number
   /** Every rating value, manual ones included; set together with `grade`. */
   readonly rating?: number
+  /** Declared `schema.reviewInput`; omitted when the model reads none. */
+  readonly reviewInput?: AnyReviewInputSchema
 }
 
 type ModelRatings<Env extends BlankModelEnv> =
@@ -245,6 +291,7 @@ type DefinedModelEnv<
   Algorithm,
   ForwardResult,
   Scale extends RatingScale | undefined,
+  ReviewInputSchema extends AnyReviewInputSchema | undefined,
 > = FlattenObject<
   {
     readonly name: Name
@@ -254,8 +301,17 @@ type DefinedModelEnv<
   } & ([ForwardResult] extends [readonly SchemaOutput<MemoryStateSchema>[]]
     ? unknown
     : { readonly forwardResult: ForwardResult }) &
-    (Scale extends RatingScale ? DefinedModelRatingsEnv<Scale> : unknown)
+    (Scale extends RatingScale ? DefinedModelRatingsEnv<Scale> : unknown) &
+    ([ReviewInputSchema] extends [AnyReviewInputSchema]
+      ? { readonly reviewInput: ReviewInputSchema }
+      : unknown)
 >
+
+type DefineModelReviewInput<
+  ReviewInputSchema extends AnyReviewInputSchema | undefined,
+> = [ReviewInputSchema] extends [AnyReviewInputSchema]
+  ? ModelReviewInput<SchemaOutput<ReviewInputSchema>>
+  : unknown
 
 // `step` and `forward` are replaced so `defineModel` can infer `ForwardResult`
 // and work with generic `Ratings` parameters without deferred env conditionals.
@@ -264,6 +320,7 @@ type DefineModelCreate<
   Algorithm,
   ForwardResult,
   Ratings extends RatingScale | undefined,
+  ReviewInputSchema extends AnyReviewInputSchema | undefined,
 > = (...args: Parameters<ModelCreate<Schema, Algorithm>>) => Omit<
   ModelCore<{
     readonly config: SchemaOutput<Schema['config']>
@@ -276,12 +333,15 @@ type DefineModelCreate<
     input: ModelStepInput<
       SchemaOutput<Schema['memoryState']>,
       DefineModelGrade<Ratings>
-    >
+    > &
+      DefineModelReviewInput<ReviewInputSchema>
   ) => SchemaOutput<Schema['memoryState']>
   readonly forward: (
     input: ModelForwardInput<
       SchemaOutput<Schema['memoryState']>,
-      DefineModelGrade<Ratings>
+      DefineModelGrade<Ratings>,
+      ModelReview<DefineModelGrade<Ratings>> &
+        DefineModelReviewInput<ReviewInputSchema>
     >
   ) => ForwardResult
 }
@@ -297,14 +357,17 @@ export function defineModel<
     Name,
     Ratings
   >,
+  const ReviewInputSchema extends AnyReviewInputSchema | undefined = undefined,
 >(
   definition: Definition & {
     readonly name: Name
     readonly ratings?: Ratings
-    readonly schema: ModelSchema<{
+    readonly schema: {
       readonly config: ConfigSchema
       readonly memoryState: MemoryStateSchema
-    }>
+      /** See `ModelSchema['reviewInput']`. */
+      readonly reviewInput?: ReviewInputSchema
+    }
     readonly defaultValue: {
       readonly memoryState: (ctx: {
         readonly config: SchemaOutput<ConfigSchema>
@@ -317,7 +380,8 @@ export function defineModel<
       },
       Algorithm,
       ForwardResult,
-      Ratings
+      Ratings,
+      ReviewInputSchema
     >
   }
 ) {
@@ -328,7 +392,8 @@ export function defineModel<
       MemoryStateSchema,
       Algorithm,
       ForwardResult,
-      RequiredRatingsOfDefinition<Definition>
+      RequiredRatingsOfDefinition<Definition>,
+      ReviewInputSchema
     >
   >
 }
