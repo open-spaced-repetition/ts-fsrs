@@ -4,6 +4,8 @@ Estimate a reviewed card’s probability of recall at a particular time. A calle
 
 ## Predict and rank
 
+The published npm package ships only the inference and ranking engine, with no bundled weights. Supply your own XGBoost booster JSON or [export a pretrained fold](#training-and-exporting-models) from the five-fold `.ubj` weights.
+
 Replay a card’s ordered revlogs once, then reuse its snapshot until its history changes. Use the same FSRS-7 algorithm and study-day convention for replay and prediction.
 
 ```ts
@@ -15,7 +17,7 @@ import {
   residualConfigSchema,
 } from '@open-spaced-repetition/fsrs-residual'
 
-// model is your own XGBoost model JSON. Parse once and reuse the booster.
+// Parse the supplied XGBoost JSON once and reuse the booster.
 const booster = residualConfigSchema.parse({ model, alpha: 1 })
 const session = rebuildSessionState(userRevlogs, fsrs)
 const snapshot = replayCard(cardRevlogs, fsrs)
@@ -35,13 +37,15 @@ Supply chronologically ordered user revlogs with consistent card IDs. Skip new a
 
 ## Per-scheduler alpha
 
-Register the parsed booster once on an FSRS-7 scheduler definition. Each `create` accepts a finite, non-negative `config.alpha`. Omitting it keeps the booster's alpha. Zero disables the correction.
+Register the parsed booster once on an FSRS-7 scheduler definition. Each `create` accepts a finite, non-negative `config.alpha`. Omitting it keeps the booster's alpha.
+
+In a 10k offline replay (9,394 held-out users, default FSRS-7 with the exported Depth 6 `fold_4`), cross-day recall prediction was best at `alpha = 1.25` (LogLoss `0.337311` vs `0.339461` at `1.025`), while prioritizing `Again` cards in 20-card queues worked best at `alpha = 1.75` (P@5 `23.251%` vs `23.133%` at `1.025`). Use `1.25` for a balance between both goals or `0` to disable the correction.
 
 ```ts
 import { createResidualMiddleware } from '@open-spaced-repetition/fsrs-residual'
 
 const definition = scheduler.use(createResidualMiddleware(booster))
-const core = definition.create({ config: { ...config, alpha: 0.5 } })
+const core = definition.create({ config: { ...config, alpha: 1.25 } })
 const options = {
   now: new Date(),
   session,
@@ -58,7 +62,9 @@ The middleware supplies configuration only. Scheduling intervals are unchanged.
 
 ## Session state
 
-Keep one immutable `ResidualSessionState` per user. Initialize it with `createSessionState()` or reconstruct it with `rebuildSessionState()`. Score against the state immediately before the answer. Then call `applySessionReview()` and store its `nextState`. The returned `undoSnapshot` restores the previous state.
+For each user, persist only the 10-field `ResidualSessionState` JSON (< 300 B) for cross-card features. Start with `createSessionState()` and let it warm up over 50–200 reviews, or call `rebuildSessionState()` once on a recent window of reviews.
+
+Score against the immutable state immediately before the answer. After each review, call `applySessionReview()` in O(1) time and store its `nextState` so predictions need no full user revlog reload. The returned `undoSnapshot` restores the previous state.
 
 ## Why predict at review time?
 
@@ -70,18 +76,23 @@ Prediction and ranking use a forward pass at the supplied time. Because neither 
 
 ## Research benchmark
 
-The package ships only the inference and ranking engine. Callers supply their own booster JSON. The table reports five-fold walk-forward `srs-benchmark` results across 10,000 users and 519,296,315 out-of-fold reviews, formatted as `mean ± 99% BCa bootstrap CI` (matching `srs-benchmark/evaluate.py`, `random_state=42`). Global tree training used 300 anchor users, leaving 9,700 users unseen during global training. Each depth used a separate 250-tree, 38-feature model per fold and per-user trained FSRS-7 priors. Metrics weight users equally, with AUC computed over the 9,959 common users for whom it was defined.
+The five-fold walk-forward benchmark covers 10,000 users and 519,296,315 out-of-fold reviews. Both versions use per-user trained priors and weight users equally. Each FSRS-7 depth uses a separate 250-tree, 38-feature model per fold trained on 300 anchor users, leaving 9,700 unseen users. FSRS-7 results show the mean ± 99% BCa bootstrap interval (`random_state=42`), with AUC computed over the 9,959 common users for whom it was defined. FSRS-6 results show means under the same protocol.
 
-| Fold models                   | `alpha` | LogLoss ↓       | smECE ↓           | AUC ↑           | RMSE ↓          | RMSE(bins) ↓      |
-| ----------------------------- | :-----: | --------------- | ----------------- | --------------- | --------------- | ----------------- |
-| `FSRS-7 Trained` (prior only) |   `0`   | 0.3178 ± 0.0040 | 0.02042 ± 0.00037 | 0.7522 ± 0.0018 | 0.2948 ± 0.0026 | 0.05715 ± 0.00081 |
-| Depth 4                       |  `1.0`  | 0.2915 ± 0.0038 | 0.01133 ± 0.00016 | 0.8051 ± 0.0017 | 0.2825 ± 0.0026 | 0.03993 ± 0.00050 |
-| Depth 6                       |  `1.0`  | 0.2900 ± 0.0038 | 0.01147 ± 0.00016 | 0.8078 ± 0.0017 | 0.2818 ± 0.0026 | 0.03890 ± 0.00049 |
+| Fold models      | `alpha` | LogLoss ↓       | RMSE ↓          | AUC ↑           | RMSE(bins) ↓      |
+| ---------------- | :-----: | --------------- | --------------- | --------------- | ----------------- |
+| FSRS-7 Trained   |   `0`   | 0.3178 ± 0.0040 | 0.2948 ± 0.0026 | 0.7522 ± 0.0018 | 0.05715 ± 0.00081 |
+| FSRS-7 + Depth 4 |  `1.0`  | 0.2915 ± 0.0038 | 0.2825 ± 0.0026 | 0.8051 ± 0.0017 | 0.03993 ± 0.00050 |
+| FSRS-7 + Depth 6 |  `1.0`  | 0.2900 ± 0.0038 | 0.2818 ± 0.0026 | 0.8078 ± 0.0017 | 0.03890 ± 0.00049 |
+| FSRS-6 Trained   |   `0`   | 0.3826          | 0.3132          | 0.6845          | 0.0966            |
+| FSRS-6 + Depth 4 | `≤ 1.5` | 0.2984          | 0.2858          | 0.7936          | 0.0474            |
+| FSRS-6 + Depth 6 | `≤ 1.5` | 0.2953          | 0.2843          | 0.7994          | 0.0449            |
 
-With walk-forward anchor-selected `alpha` multipliers (relative to `alpha = 1.0`, paired user-bootstrap 95% CI):
+FSRS-6 selected `alpha ≤ 1.5` separately for each fold. The same direction of improvement held for the 9,408 users outside both anchor sets.
 
-- **Depth 4** (`1/1.1/1.1/1.05/1.05`): LogLoss `0.291381` (`-0.000134`, `[-0.000147, -0.000123]`), smECE `0.011282` (`-0.000045`, `[-0.000061, -0.000029]`), AUC `0.805181`, RMSE `0.282455`, RMSE(bins) `0.039683`.
-- **Depth 6** (`1/1.1/1.05/1.025/1.025`): LogLoss `0.289947` (`-0.000063`, `[-0.000072, -0.000055]`), smECE `0.011452` (`-0.000015`, `[-0.000028, -0.000003]`), AUC `0.807760`, RMSE `0.281736`, RMSE(bins) `0.038758` (lower LogLoss than Depth 4, higher smECE `0.011452` vs `0.011282`).
+For FSRS-7, selecting `alpha` on anchor users per fold gave the following results. LogLoss changes are relative to `alpha = 1.0` with paired user-bootstrap 95% confidence intervals.
+
+- **Depth 4** (`1/1.1/1.1/1.05/1.05`) achieved LogLoss `0.291381` (`-0.000134`, `[-0.000147, -0.000123]`), RMSE `0.282455`, AUC `0.805181`, RMSE(bins) `0.039683`.
+- **Depth 6** (`1/1.1/1.05/1.025/1.025`) achieved LogLoss `0.289947` (`-0.000063`, `[-0.000072, -0.000055]`), RMSE `0.281736`, AUC `0.807760`, RMSE(bins) `0.038758`.
 
 ### Scheduling-time evaluation
 
@@ -89,13 +100,23 @@ Evaluations of fixed-interval scheduling explain why this package predicts at re
 
 - **Non-monotonicity when $t$ enters the trees**: on the 250-tree, 38-feature depth-4 booster, base FSRS-7 recall can decrease (e.g., day 126 to 127: `0.805592 → 0.805135`) while the calibrated curve rises (`0.795000 → 0.798310`, with 8 upward steps over 365 days). Across 40 unseen users (6,400 events, DR `0.90`), single-step frozen inversion at $I_0$ has continuous MAE `1.346 pp` (`1.926 pp` at 500 trees), and one-step refinement ($I_0 \to I_1$) reduces it to `0.560 pp` (`0.918 pp` at 500 trees), still without per-event monotonicity guarantees.
 - **Freezing review-time boosters degrades below FSRS-7**: across 40 stratified unseen users (`1,969,430` out-of-fold reviews), `72.39%` of five-fold split gain comes from cross-card EWMAs updated between scheduling and the next review. Freezing those post-schedule stream features degrades user-equal LogLoss by `+0.021650`, and freezing the review-time 38-feature booster for scheduling yields `0.328943` versus `0.326183` for pure per-user-trained FSRS-7 (`+0.002760`).
-- **Retraining strictly on scheduling-time features**: on full-10k (10,000 users, 519,296,315 reviews, 13 features frozen at the previous review on the same card, depth 4, ≤250 trees, per-fold selected `alpha`, keeping $t$ out of the trees), a fixed offset (`m + alpha * b`) reaches LogLoss `0.314869` / smECE `0.019645` / AUC `0.759559`, and a monotone link (`alpha * b + exp(alpha * a) * m`) reaches LogLoss `0.314147` / smECE `0.019457` / AUC `0.760857` (retaining `~14%` of the review-time gain over `FSRS-7 Trained` `0.3178`). Across `1,599,855` sampled states, `0%` are unreachable at DR `0.90`, and actual recall in the `[0.89, 0.91)` window is `0.9009` (offset) and `0.9039` (monotone link).
+- **Retraining strictly on scheduling-time features**: on full-10k (10,000 users, 519,296,315 reviews, 13 features frozen at the previous review on the same card, depth 4, ≤250 trees, per-fold selected `alpha`, keeping $t$ out of the trees), a fixed offset (`m + alpha * b`) reaches LogLoss `0.314869` / AUC `0.759559`, and a monotone link (`alpha * b + exp(alpha * a) * m`) reaches LogLoss `0.314147` / AUC `0.760857` (retaining `~14%` of the review-time gain over `FSRS-7 Trained` `0.3178`). Across `1,599,855` sampled states, `0%` are unreachable at DR `0.90`, and actual recall in the `[0.89, 0.91)` window is `0.9009` (offset) and `0.9039` (monotone link).
 
 ## Training and exporting models
 
 Training and evaluation code is available at [`ishiko732/srs-benchmark` (`feat/fsrs7-xgboost`)](https://github.com/ishiko732/srs-benchmark/tree/feat/fsrs7-xgboost).
 
-Train global 38-feature FSRS-7 residual boosters (saves `global_boosters_meta.json` and `fold_0.ubj`–`fold_4.ubj` into `--xgboost_boosters`):
+At commit [`353628e`](https://github.com/ishiko732/srs-benchmark/tree/353628ed5f363bd36e5f4272c306b546fdd3f269), [`models/xgboost/`](https://github.com/ishiko732/srs-benchmark/tree/353628ed5f363bd36e5f4272c306b546fdd3f269/models/xgboost) contains pretrained weights for FSRS-7 depths 3–8 and FSRS-6 depths 4 and 6. Each depth includes `fold_0.ubj`–`fold_4.ubj` and a sanitized `meta.json`. The repository also includes 10k benchmark results (`result/*.jsonl`) and plots.
+
+> **Licensing risk.** This package’s MIT license does not cover pretrained `.ubj` weights from `srs-benchmark` or their `.json` exports. These weights derive from upstream review datasets. Verify the applicable dataset and model licenses before redistributing the weights or using them in production or commercially, or train boosters on your own data.
+
+To export a pretrained FSRS-7 fold directly, run this from the benchmark repository root.
+
+```bash
+python -c "import xgboost as xgb; b = xgb.Booster(); b.load_model('models/xgboost/fsrs-7/depth-6/fold_4.ubj'); b.save_model('depth-6.json')"
+```
+
+Alternatively, train global 38-feature FSRS-7 residual boosters (saves `global_boosters_meta.json` and `fold_0.ubj`–`fold_4.ubj` into `--xgboost_boosters`):
 
 ```bash
 # Depth 6 (default max depth, wider validation alpha upper bound)
