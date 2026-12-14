@@ -1,8 +1,11 @@
+import { defineScheduler } from '@open-spaced-repetition/srs-kit'
+import { dateChrono } from '@open-spaced-repetition/srs-kit/chrono/date'
 import { Rating, State } from 'ts-fsrs'
 import {
   FSRS7_DEFAULT_WEIGHTS,
   FSRS7_MODEL_BOUNDS,
   FSRS7Algorithm,
+  FSRS7Model,
 } from 'ts-fsrs/models/fsrs-7'
 import { describe, expect, it } from 'vitest'
 import {
@@ -12,6 +15,7 @@ import {
   UNIT,
 } from './__fixtures__/test-utils.js'
 import {
+  createResidualMiddleware,
   createSessionState,
   predictNow,
   RESIDUAL_HISTORY_NAMES,
@@ -418,5 +422,37 @@ describe('rankQueue', () => {
     expect(() =>
       rankQueue(candidates, { ...options, ...extra } as ResidualRankOptions)
     ).toThrow(message)
+  })
+})
+describe('residual scheduler config', () => {
+  const shared = booster(baseline36(0.25), 0.5)
+  const scheduler = defineScheduler({
+    model: FSRS7Model,
+    chrono: dateChrono,
+  }).use(createResidualMiddleware(shared))
+  const config = { weights: FSRS7_DEFAULT_WEIGHTS }
+
+  it('isolates overrides and falls back to the shared booster', () => {
+    const off = scheduler.create({ config: { ...config, alpha: 0 } })
+    const custom = scheduler.create({ config: { ...config, alpha: 1.5 } })
+    const fallback = scheduler.create({ config })
+    const predict = (core: typeof off) =>
+      predictNow({
+        snapshot: snapshot(cards.lapsed),
+        now,
+        session,
+        fsrs: core.model.algorithm,
+        booster: core.config.residualBooster,
+      })
+    const prior = predict(off)
+    expect(prior.calibratedLogit).toBe(prior.baseLogit)
+    expect(prior.calibratedP).toBe(clipProbability(sigmoid(prior.baseLogit)))
+    expect(predict(custom).deltaLogit).toBe(0.375)
+    expect(predict(fallback).deltaLogit).toBe(0.125)
+    expect(shared.alpha).toBe(0.5)
+  })
+
+  it.each([NaN, Infinity, -Infinity, -1])('rejects alpha %s', (alpha) => {
+    expect(() => scheduler.create({ config: { ...config, alpha } })).toThrow()
   })
 })

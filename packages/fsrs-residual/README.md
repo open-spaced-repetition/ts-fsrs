@@ -33,6 +33,29 @@ if (snapshot) {
 
 Supply chronologically ordered user revlogs with consistent card IDs. Skip new and forgotten cards. Refresh the snapshot after a review or rollback. By default, queues sort by lowest calibrated recall first. Use target-retention mode to rank by distance to a desired probability, or supply a pull threshold to filter candidates.
 
+## Per-scheduler alpha
+
+Register the parsed booster once on an FSRS-7 scheduler definition. Each `create` accepts a finite, non-negative `config.alpha`. Omitting it keeps the booster's alpha. Zero disables the correction.
+
+```ts
+import { createResidualMiddleware } from '@open-spaced-repetition/fsrs-residual'
+
+const definition = scheduler.use(createResidualMiddleware(booster))
+const core = definition.create({ config: { ...config, alpha: 0.5 } })
+const options = {
+  now: new Date(),
+  session,
+  fsrs: core.model.algorithm,
+  booster: core.config.residualBooster,
+}
+if (snapshot) {
+  const prediction = predictNow({ ...options, snapshot })
+  const ranked = rankQueue([{ card, snapshot }], options)
+}
+```
+
+The middleware supplies configuration only. Scheduling intervals are unchanged.
+
 ## Session state
 
 Keep one immutable `ResidualSessionState` per user. Initialize it with `createSessionState()` or reconstruct it with `rebuildSessionState()`. Score against the state immediately before the answer. Then call `applySessionReview()` and store its `nextState`. The returned `undoSnapshot` restores the previous state.

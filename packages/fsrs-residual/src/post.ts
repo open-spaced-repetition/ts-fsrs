@@ -1,3 +1,4 @@
+import { defineMiddleware } from '@open-spaced-repetition/srs-kit'
 import * as z from 'zod/mini'
 import * as history from './history.js'
 import { schemaOf } from './schema.js'
@@ -50,11 +51,13 @@ export const RESIDUAL_HISTORY_NAMES = Object.freeze([
 ] as const)
 export type ResidualHistoryName = (typeof RESIDUAL_HISTORY_NAMES)[number]
 
+const alphaSchema = z.number().check(z.nonnegative())
+
 const settings = z.object({
   /** The JSON of XGBoost `save_model('x.json')` over 36 to 38 known columns. */
   model: xgboostModelSchema,
   /** Shrinkage of the booster margin; 0 turns the correction off. */
-  alpha: z.number().check(z.nonnegative()),
+  alpha: alphaSchema,
   /** Boosting rounds to use, `iteration_range=(0, bestTrees)`; default all. */
   bestTrees: z.optional(z.int().check(z.positive())),
 })
@@ -182,4 +185,19 @@ export function evaluate(
   const margin = predictMargin(model, features, baseLogit, bestTrees)
   const deltaLogit = alpha * (margin - baseLogit)
   return { features, baseP, baseLogit, deltaLogit }
+}
+
+/** Bind a parsed booster once and resolve its shrinkage per scheduler. */
+export function createResidualMiddleware(booster: ResidualBooster) {
+  return defineMiddleware({
+    name: Symbol('fsrs-residual'),
+    schema: {
+      config: z.pipe(
+        z.object({ alpha: z.optional(alphaSchema) }),
+        z.transform(({ alpha = booster.alpha }) => ({
+          residualBooster: Object.freeze({ ...booster, alpha }),
+        }))
+      ),
+    },
+  })
 }
