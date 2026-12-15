@@ -39,8 +39,6 @@ Supply chronologically ordered user revlogs with consistent card IDs. Skip new a
 
 Register the parsed booster once on an FSRS-7 scheduler definition. Each `create` accepts a finite, non-negative `config.alpha`. Omitting it keeps the booster's alpha.
 
-In a 10k offline replay (9,394 held-out users, default FSRS-7 with the exported Depth 6 `fold_4`), cross-day recall prediction was best at `alpha = 1.25` (LogLoss `0.337311` vs `0.339461` at `1.025`), while prioritizing `Again` cards in 20-card queues worked best at `alpha = 1.75` (P@5 `23.251%` vs `23.133%` at `1.025`). Use `1.25` for a balance between both goals or `0` to disable the correction.
-
 ```ts
 import { createResidualMiddleware } from '@open-spaced-repetition/fsrs-residual'
 
@@ -59,6 +57,25 @@ if (snapshot) {
 ```
 
 The middleware supplies configuration only. Scheduling intervals are unchanged.
+
+### Choosing `alpha`
+
+For **FSRS-7 Trained**, use **`alpha = 1.1`** for both recall prediction and queue ranking. Set `alpha = 0` to disable the residual correction and use the prior alone.
+
+The 10k replay used the exported Depth 6 `fold_4` models and 9,394 unseen users. After cleaning, we evaluated the final split of `TimeSeriesSplit(5)` (about 16.67% of reviews). We replayed history and predicted recall using actual elapsed seconds. Without absolute timestamps, we estimated the first interval in each window from the day difference.
+
+| Prior          | `alpha` | LogLoss ↓ | RMSE ↓ | AUC ↑  | Cross-day LogLoss ↓ | 20-card P@5 ↑ |
+| -------------- | ------- | --------- | ------ | ------ | ------------------- | ------------- |
+| FSRS-7 Trained | `1.1`   | 0.2900    | 0.2770 | 0.7870 | 0.3152              | 24.006%       |
+| FSRS-7 Default | `1.25`  | 0.2957    | 0.2796 | 0.7770 | 0.3210              | 23.623%       |
+| FSRS-6 Trained | `1.025` | 0.2961    | 0.2798 | 0.7775 | 0.3221              | 23.685%       |
+| FSRS-6 Default | `1.025` | 0.2987    | 0.2811 | 0.7729 | 0.3249              | 23.542%       |
+
+The table shows the lowest all-review LogLoss for each prior. P@5 measures the share of `Again` cards among the first five ranked cards.
+
+- **FSRS-7 Trained** at `1.1` reduced LogLoss from 0.3220 at `0` to 0.2900 (paired difference −0.0320, 95% CI [−0.0330, −0.0309]). P@5 rose by 0.522 percentage points (pp) in 20-card queues (95% CI [+0.501, +0.543] pp) and reached 20.308% in 10-card queues. Raising `alpha` to `1.25` worsened LogLoss and added only 0.0017 pp to 20-card P@5 (95% CI includes zero). AUC peaked at 0.7873 with `alpha = 1.0`.
+- **FSRS-7 Default** (unfitted) predicted best at `1.25`. For ranking alone, `1.5` gave the highest P@5 in both 20-card (23.667%) and 10-card (20.142%) queues.
+- **FSRS-6** predicted best at `1.025` for both Default (LogLoss 0.4859 → 0.2987) and Trained (0.3820 → 0.2961). Trained ranked slightly better at `1.1` (P@5 of 23.703% for 20 cards and 20.173% for 10). **Do not use the FSRS-7 Default ranking value of `1.5` for FSRS-6.** Prediction quality drops rapidly at `alpha >= 1.25`.
 
 ## Session state
 
