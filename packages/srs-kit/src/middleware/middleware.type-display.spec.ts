@@ -1,4 +1,4 @@
-/** biome-ignore-all lint/correctness/noUnusedVariables: type-display fixtures read by LanguageService */
+/** biome-ignore-all lint/correctness/noUnusedVariables: type-display fixtures read by the TypeScript API */
 import { describe, expect, expectTypeOf, it } from 'vitest'
 import type { AnySchedulerCore } from '@/scheduler/scheduler.js'
 import { defineSchema, isObject } from '@/schema/index.js'
@@ -139,11 +139,11 @@ describe('middleware type display', () => {
     readonly source: string;
 }`,
     forgetCardHoverTarget: `const forgetCardHoverTarget: {
-    readonly source: string;
     readonly state: State;
     readonly scheduleStatus: string;
+    readonly source: string;
 }`,
-    defaultReviewStatusHoverTarget: `const defaultReviewStatusHoverTarget: "new" | "learning" | "review"`,
+    defaultReviewStatusHoverTarget: `const defaultReviewStatusHoverTarget: "learning" | "new" | "review"`,
     middlewareHoverTarget: `const middlewareHoverTarget: Middleware<typeof displayMiddlewareName, {
     readonly scheduleStatus: "paused";
     readonly config: SRSSchema<{
@@ -219,11 +219,11 @@ describe('middleware type display', () => {
     reviewInstanceHoverTarget: `const reviewInstanceHoverTarget: AnySchedulerCore`,
     reviewRetrievabilityHoverTarget: `const reviewRetrievabilityHoverTarget: number`,
     rollbackInstanceHoverTarget: `const rollbackInstanceHoverTarget: AnySchedulerCore`,
-    reviewStatusHoverTarget: `const reviewStatusHoverTarget: "new" | "learning" | "review" | "paused"`,
+    reviewStatusHoverTarget: `const reviewStatusHoverTarget: "learning" | "new" | "paused" | "review"`,
     reviewResultAuditHoverTarget: `const reviewResultAuditHoverTarget: string | undefined`,
-    reviewResultStatusHoverTarget: `const reviewResultStatusHoverTarget: "new" | "learning" | "review" | "paused" | undefined`,
+    reviewResultStatusHoverTarget: `const reviewResultStatusHoverTarget: "learning" | "new" | "paused" | "review" | undefined`,
     rollbackAuditHoverTarget: `const rollbackAuditHoverTarget: string`,
-    rollbackStatusHoverTarget: `const rollbackStatusHoverTarget: "new" | "learning" | "review" | "paused"`,
+    rollbackStatusHoverTarget: `const rollbackStatusHoverTarget: "learning" | "new" | "paused" | "review"`,
     scheduleStatusHoverTarget: `const scheduleStatusHoverTarget: readonly "paused"[] | undefined`,
   }
 

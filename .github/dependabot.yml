@@ -12,7 +12,7 @@ updates:
     schedule:
       interval: weekly
     ignore:
-      # Compiler API consumers (Twoslash and type-display tests) require TypeScript 6.
+      # Twoslash in docs needs the TypeScript 6 compiler API, which TypeScript 7 drops.
       - dependency-name: typescript
         update-types: ["version-update:semver-major"]
       # Upgrade Emnapi alongside napi-rs so the WASI toolchain stays compatible.
