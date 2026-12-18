@@ -5,6 +5,7 @@ description: The ts-fsrs/reschedule entry point — replay review history and re
 
 import RunCode from '../../../components/RunCode'
 import rescheduleCode from '@/snippets/run-code/api/ts-fsrs/reschedule.ts?raw'
+import reviewInputCode from '@/snippets/run-code/api/ts-fsrs/review-input.ts?raw'
 
 # Reschedule
 
@@ -49,9 +50,23 @@ const result = reschedule.reschedule({ history, initialCard: card })
 
 `replay` reconstructs stability (`2.3065`) from the history alone; `reschedule` recomputes the card and its due time through the scheduler.
 
+## Per-review input (`reviewInput`)
+
+When the scheduler's model or middleware declares `schema.reviewInput`, `replay` and `reschedule` differ in which schemas validate each **non-manual** `history` item (manual entries are skipped before `reviewInput` parsing):
+
+- `replay({ history, initialState? })` runs only `scheduler.model.forward`, so each non-manual item is validated against `model.schema.reviewInput` only (fields are required only if that schema requires them); middleware `reviewInput` fields are not read.
+- `reschedule({ history, initialCard? })` runs `scheduler.forward`, so each non-manual item is validated against the `reviewInput` schemas of both the model and all middleware (each field is required unless optional or defaulted by its schema, such as `boost` defaulting to `1` below).
+
+```ts twoslash file="../../../snippets/run-code/api/ts-fsrs/review-input.ts"
+```
+
+<RunCode code={reviewInputCode} />
+
+In the example above, `replay` passes only `hintUsed` (`replayStability: 1`), while `reschedule` passes `hintUsed` and `boost: 2` (`rescheduleDue: "2026-01-03T00:00:00.000Z"`).
+
 If the model's `forward` function returns a packed typed array (for example a `Float64Array` with one fixed-width row per review) instead of an array of states, `memoryStates` is that array unmodified and `memoryState` is a `subarray` view of its last row, sharing the same buffer. You must build packed models, schedulers and `Reschedule` from the same package (for example all from `ts-fsrs`); mixing packages is not supported.
 
-**Related types** — `RescheduleReview`, `NonManualReview`, `ReplayResult`, `ReplayResultOf`, `RescheduleResult`, and the inference types `CardOf`, `MemoryStateOf`, `MemoryStatesOf`, `TimeOf`, `ScheduleResultOf`.
+**Related types** — `RescheduleReview`, `NonManualReview`, `ReplayResult`, `ReplayResultOf`, `RescheduleResult`, and the inference types `CardOf`, `MemoryStateOf`, `MemoryStatesOf`, `TimeOf`, `ScheduleResultOf`, `ReviewInputOf`, `ModelReviewInputOf`.
 
 **See** — [defineScheduler](./define/define-scheduler), [DefaultScheduler](./default-scheduler).
 

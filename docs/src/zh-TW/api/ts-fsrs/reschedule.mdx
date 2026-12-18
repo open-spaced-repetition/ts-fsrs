@@ -5,6 +5,7 @@ description: ts-fsrs/reschedule 進入點——在一般複習流程之外重播
 
 import RunCode from '../../../components/RunCode'
 import rescheduleCode from '@/snippets/run-code/api/ts-fsrs/reschedule.ts?raw'
+import reviewInputCode from '@/snippets/run-code/api/ts-fsrs/review-input.ts?raw'
 
 # Reschedule
 
@@ -47,9 +48,23 @@ const result = reschedule.reschedule({ history, initialCard: card })
 
 `replay` 只靠歷史就重建出穩定性（`2.3065`）；`reschedule` 則透過排程器重新計算卡片與其到期時間。
 
+## 單次複習輸入（`reviewInput`）
+
+當排程器的模型或中介軟體宣告了 `schema.reviewInput` 時，`replay` 與 `reschedule` 針對每筆**非手動** `history` 項目使用的驗證 schema 不同（手動評分項目會在解析 `reviewInput` 前被略過）：
+
+- `replay({ history, initialState? })` 僅執行 `scheduler.model.forward`，每筆非手動紀錄僅依 `model.schema.reviewInput` 驗證（僅當該 schema 要求時才必填），不讀取中介軟體的 `reviewInput` 欄位。
+- `reschedule({ history, initialCard? })` 執行 `scheduler.forward`，每筆非手動紀錄會依模型與所有中介軟體宣告的 `reviewInput` schema 驗證（除非對應 schema 將欄位設為選用或提供預設值，如下例中 `boost` 預設為 `1`，否則為必填）。
+
+```ts twoslash file="../../../snippets/run-code/api/ts-fsrs/review-input.ts"
+```
+
+<RunCode code={reviewInputCode} />
+
+在上面的範例中，`replay` 僅傳入 `hintUsed`（`replayStability: 1`），而 `reschedule` 傳入 `hintUsed` 與 `boost: 2`（`rescheduleDue: "2026-01-03T00:00:00.000Z"`）。
+
 若模型的 `forward` 回傳的不是狀態陣列，而是打包的 typed array（例如每次複習對應一列、列寬固定的 `Float64Array`），`memoryStates` 即為該緩衝區本身，`memoryState` 則是其最後一列的 `subarray` 視圖，與 `memoryStates` 共用同一緩衝區。打包模型、排程器與 `Reschedule` 須來自同一個套件（例如全部來自 `ts-fsrs`），不支援混用不同的套件。
 
-**相關型別** — `RescheduleReview`、`NonManualReview`、`ReplayResult`、`ReplayResultOf`、`RescheduleResult`，以及推導型別 `CardOf`、`MemoryStateOf`、`MemoryStatesOf`、`TimeOf`、`ScheduleResultOf`。
+**相關型別** — `RescheduleReview`、`NonManualReview`、`ReplayResult`、`ReplayResultOf`、`RescheduleResult`，以及推導型別 `CardOf`、`MemoryStateOf`、`MemoryStatesOf`、`TimeOf`、`ScheduleResultOf`、`ReviewInputOf`、`ModelReviewInputOf`。
 
 **另見** — [defineScheduler](./define/define-scheduler)、[DefaultScheduler](./default-scheduler)。
 
