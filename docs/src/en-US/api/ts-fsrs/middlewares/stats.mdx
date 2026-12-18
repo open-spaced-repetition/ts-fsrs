@@ -14,7 +14,9 @@ import statsCode from '@/snippets/run-code/api/ts-fsrs/middlewares/stats.ts?raw'
 import { schedulerStatsMiddleware } from 'ts-fsrs/middlewares'
 ```
 
-It maintains `reps` and `lapses` on the card. A lapse is an Again rating on a Review card.
+It stores `reps` and `lapses` on each card. A lapse is an Again rating on a Review card.
+
+When using a custom rating scale, a lapse is any rating with `lapse: true`.
 
 ```ts twoslash file="../../../../snippets/run-code/api/ts-fsrs/middlewares/stats.ts"
 ```

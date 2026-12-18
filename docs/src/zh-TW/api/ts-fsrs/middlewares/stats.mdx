@@ -14,7 +14,9 @@ import statsCode from '@/snippets/run-code/api/ts-fsrs/middlewares/stats.ts?raw'
 import { schedulerStatsMiddleware } from 'ts-fsrs/middlewares'
 ```
 
-它維護卡片上的 `reps` 與 `lapses`。遺忘是指 Review 卡片上評為 Again。
+它維護卡片上的 `reps` 與 `lapses`。Review 卡片上的 Again 評分會記為一次遺忘。
+
+使用自訂評分方案時，任何帶有 `lapse: true` 的評分都會記為一次遺忘。
 
 ```ts twoslash file="../../../../snippets/run-code/api/ts-fsrs/middlewares/stats.ts"
 ```
