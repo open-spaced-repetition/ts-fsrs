@@ -1,0 +1,240 @@
+import {
+  type AnyModel,
+  type AnyModelCore,
+  type AnySchedulerCore,
+  defineSchema,
+  isFiniteNumber,
+  isObject,
+  type ModelReviewInput,
+  type SchedulerDefinition,
+} from '@open-spaced-repetition/srs-kit'
+import {
+  dateChrono,
+  defineChrono,
+  defineMiddleware,
+  defineModel,
+  defineScheduler,
+  Rating,
+} from 'ts-fsrs'
+import { FSRS6_DEFAULT_WEIGHTS, FSRS6Model } from 'ts-fsrs/models/fsrs-6'
+import { Reschedule } from 'ts-fsrs/reschedule'
+import { describe, expect, expectTypeOf, it } from 'vitest'
+
+/** Prior reviews of the same user, supplied by the application. */
+type ReviewHistory = readonly { readonly rating: number }[]
+type HistoryInput = { readonly history: ReviewHistory }
+
+const historySchema = defineSchema<HistoryInput>((value) =>
+  isObject(value) && Array.isArray(value.history)
+    ? { value: { history: value.history } }
+    : { issues: [{ message: 'Expected review history' }] }
+)
+
+/** Each prior Good or Easy in a review's history adds a day of stability. */
+const passesIn = (history: ReviewHistory) =>
+  history.filter((entry) => entry.rating >= Rating.Good).length
+
+/** FSRS-6 whose stability is the rating plus the passes in its history. */
+const historyModel = defineModel({
+  name: 'history',
+  schema: { ...FSRS6Model.schema, reviewInput: historySchema },
+  defaultValue: FSRS6Model.defaultValue,
+  create(ctx) {
+    const core = FSRS6Model.create(ctx)
+    const step = (
+      input: Parameters<typeof core.step>[0] & ModelReviewInput<HistoryInput>
+    ) => ({
+      ...core.step(input),
+      stability: input.rating + passesIn(input.reviewInput.history),
+    })
+    return {
+      ...core,
+      step,
+      forward: ({ history }) =>
+        history.map((review) =>
+          step({
+            memoryState: null,
+            rating: review.rating,
+            elapsedDays: review.deltaT,
+            reviewInput: review.reviewInput,
+          })
+        ),
+    }
+  },
+})
+
+/** Requires a `hint` that only this middleware reads, recording each one. */
+function createHintMiddleware(hints: number[] = []) {
+  return defineMiddleware({
+    name: Symbol('hint'),
+    schema: {
+      reviewInput: defineSchema<{ readonly hint: number }>((value) =>
+        isObject(value) && isFiniteNumber(value.hint)
+          ? { value: { hint: value.hint } }
+          : { issues: [{ message: 'Expected hint' }] }
+      ),
+    },
+    handlers: {
+      review(ctx, next) {
+        hints.push(ctx.input.hint)
+        next()
+      },
+    },
+  })
+}
+
+const config = {
+  weights: FSRS6_DEFAULT_WEIGHTS,
+  enableShortTerm: true,
+  numRelearningSteps: 1,
+}
+const now = new Date('2026-01-01T00:00:00Z')
+const dayAfter = (days: number) => new Date(now.getTime() + days * 86_400_000)
+const history: ReviewHistory = [{ rating: Rating.Good }, { rating: 1 }]
+
+describe('Reschedule review input', () => {
+  const hints: number[] = []
+  const core = defineScheduler({ model: historyModel, chrono: dateChrono })
+    .use(createHintMiddleware(hints))
+    .create({ config })
+  const reschedule = new Reschedule(core)
+  // Review times parse to new dates, so each review is copied.
+  const cloningChrono = defineChrono({
+    ...dateChrono,
+    schema: {
+      ...dateChrono.schema,
+      time: defineSchema<Date>((value) =>
+        value instanceof Date
+          ? { value: new Date(value.getTime()) }
+          : { issues: [{ message: 'Expected Date' }] }
+      ),
+    },
+  })
+  const middlewareOnly = defineScheduler({
+    model: FSRS6Model,
+    chrono: cloningChrono,
+  })
+    .use(createHintMiddleware(hints))
+    .create({ config })
+
+  it('passes each review its fields; replay reads only the model ones', () => {
+    hints.length = 0
+    expectTypeOf<
+      keyof Parameters<typeof reschedule.reschedule>[0]['history'][number]
+    >().toEqualTypeOf<'rating' | 'reviewTime' | 'history' | 'hint'>()
+    expectTypeOf<
+      Parameters<typeof reschedule.reschedule>[0]['history'][number]['history']
+    >().toEqualTypeOf<ReviewHistory>()
+    expectTypeOf<
+      keyof Parameters<typeof reschedule.replay>[0]['history'][number]
+    >().toEqualTypeOf<'rating' | 'reviewTime' | 'history'>()
+    // The manual review is skipped before its fields are read.
+    const reviews = [
+      { rating: Rating.Easy, reviewTime: dayAfter(4), history, hint: 3 },
+      {
+        rating: Rating.Manual,
+        reviewTime: dayAfter(2),
+        history: 'x' as never,
+        hint: 2,
+      },
+      { rating: Rating.Good, reviewTime: dayAfter(0), history: [], hint: 1 },
+    ] as const
+
+    const { results } = reschedule.reschedule({ history: reviews })
+    expect(hints).toEqual([1, 3])
+    expect(results).toEqual(core.forward({ history: [reviews[2], reviews[0]] }))
+    const stabilities = [Rating.Good, Rating.Easy + passesIn(history)]
+    expect(results.map((result) => result.card.stability)).toEqual(stabilities)
+    // Replay runs no middleware, so its reviews need no hint.
+    const replayed = reschedule.replay({
+      history: reviews.map(({ rating, reviewTime, history }) => ({
+        rating,
+        reviewTime,
+        history,
+      })),
+    })
+    expect(replayed.memoryStates.map((state) => state.stability)).toEqual(
+      stabilities
+    )
+  })
+
+  it('validates the fields of every non-manual review', () => {
+    const invalid = [
+      { rating: Rating.Good, reviewTime: now, history: 'x', hint: 1 },
+    ] as never
+    expect(() => reschedule.reschedule({ history: invalid })).toThrow(
+      'Expected review history'
+    )
+    expect(() => reschedule.replay({ history: invalid })).toThrow(
+      'Expected review history'
+    )
+    const reviews = [{ rating: Rating.Good, reviewTime: now }]
+    // @ts-expect-error the model requires history
+    expect(() => reschedule.replay({ history: reviews })).toThrow(
+      'Expected review history'
+    )
+    expect(() =>
+      reschedule.reschedule({
+        // @ts-expect-error the middleware requires hint
+        history: reviews.map((review) => ({ ...review, history: [] })),
+      })
+    ).toThrow('Expected hint')
+  })
+
+  it('types items from the schemas each path reads', () => {
+    hints.length = 0
+    const plain = new Reschedule(
+      defineScheduler({ model: FSRS6Model, chrono: dateChrono }).create({
+        config,
+      })
+    )
+    const hinted = new Reschedule(middlewareOnly)
+    expectTypeOf<
+      keyof Parameters<typeof plain.reschedule>[0]['history'][number]
+    >().toEqualTypeOf<'rating' | 'reviewTime'>()
+    expectTypeOf<
+      keyof Parameters<typeof plain.replay>[0]['history'][number]
+    >().toEqualTypeOf<'rating' | 'reviewTime'>()
+    expectTypeOf<
+      keyof Parameters<typeof hinted.replay>[0]['history'][number]
+    >().toEqualTypeOf<'rating' | 'reviewTime'>()
+    expectTypeOf<
+      Parameters<typeof hinted.reschedule>[0]['history'][number]['hint']
+    >().toEqualTypeOf<number>()
+
+    const reviews = [
+      { rating: Rating.Good, reviewTime: dayAfter(3), hint: 3 },
+      { rating: Rating.Hard, reviewTime: dayAfter(0), hint: 1 },
+    ]
+    const { results } = hinted.reschedule({ history: reviews })
+    expect(hints).toEqual([1, 3])
+    expect(reviews[0]).toEqual({
+      rating: Rating.Good,
+      reviewTime: dayAfter(3),
+      hint: 3,
+    })
+    expect(results).toEqual(plain.reschedule({ history: reviews }).results)
+    expect(results.every((result) => !('hint' in result.card))).toBe(true)
+    expect(hinted.replay({ history: reviews })).toEqual(
+      plain.replay({ history: reviews })
+    )
+  })
+
+  it('accepts cores with required review input as AnySchedulerCore', () => {
+    // ts-fsrs bundles its own copy of the srs-kit declarations, so a core built
+    // with the other copy is compared with `AnySchedulerCore` member by member,
+    // and strict function types check each parameter.
+    type Structural<T> = { readonly [Key in keyof T]: T[Key] }
+    expectTypeOf(middlewareOnly).toExtend<Structural<AnySchedulerCore>>()
+    expectTypeOf(core).toExtend<Structural<AnySchedulerCore>>()
+    expectTypeOf(core.model).toExtend<Structural<AnyModelCore>>()
+    expectTypeOf<ReturnType<typeof core.definition.model.create>>().toExtend<
+      Structural<ReturnType<AnyModel['create']>>
+    >()
+    // The definition keeps the model schema that replay reads.
+    expectTypeOf(core.definition.model.schema.reviewInput).toEqualTypeOf<
+      typeof historySchema | undefined
+    >()
+    expectTypeOf(middlewareOnly.definition).toEqualTypeOf<SchedulerDefinition>()
+  })
+})

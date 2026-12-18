@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { SM2_DEFAULT_WEIGHTS, SM2Model } from './sm2.test.js'
 import { SM2SixGradeModel } from './sm2-six-grade.test.js'
+import { SM2SixGradeHistoryModel } from './sm2-six-grade-history.test.js'
 
 // Type fixtures — names must be unique and appear before any expected-value
 // strings so that quickInfoAt's indexOf hits the declaration first.
@@ -10,6 +11,7 @@ const coreSM2 = SM2Model.create({ config: { weights: SM2_DEFAULT_WEIGHTS } })
 const configSchemaSM2 = SM2Model.schema.config
 const memoryStateSchemaSM2 = SM2Model.schema.memoryState
 const modelSM2SixGrade = SM2SixGradeModel
+const modelSM2SixGradeHistory = SM2SixGradeHistoryModel
 
 const SELF = 'src/model/model.type-display.spec.ts'
 
@@ -110,6 +112,26 @@ describe('defineModel type display', () => {
     for (const [marker, expected] of Object.entries(expectedModels)) {
       expect(quickInfoAt(service, SELF, marker)).toBe(expected)
     }
+  })
+
+  it('adds a declared review input schema to the model env', () => {
+    expect(quickInfoAt(service, SELF, 'modelSM2SixGradeHistory')).toBe(
+      expectedModels.modelSM2SixGrade
+        .replace('modelSM2SixGrade:', 'modelSM2SixGradeHistory:')
+        .replace('"sm2-six-grade"', '"sm2-six-grade-history"')
+        .replace(
+          /}>$/,
+          `    readonly reviewInput: SRSSchema<{
+        input: {
+            readonly history: ReviewHistory;
+        };
+        output: {
+            readonly history: ReviewHistory;
+        };
+    }>;
+}>`
+        )
+    )
   })
 
   it('shows schema types for model schemas', () => {
