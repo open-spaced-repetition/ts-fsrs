@@ -431,6 +431,18 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
 
+  packages/fsrs-residual:
+    dependencies:
+      '@open-spaced-repetition/srs-kit':
+        specifier: workspace:*
+        version: link:../srs-kit
+      ts-fsrs:
+        specifier: workspace:*
+        version: link:../fsrs
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+
   packages/srs-kit:
     devDependencies:
       temporal-polyfill:
