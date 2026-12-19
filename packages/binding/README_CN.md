@@ -120,7 +120,10 @@ const parameters = await computeParameters([item], {
 postMessage(parameters)
 ```
 
-`wasm32-wasip1` 目标不需要 `SharedArrayBuffer`，也不需要 COOP/COEP 响应头。请确保框架不会以丢弃 WASM 资源的方式预打包该包。例如在 Vite 中：
+`wasm32-wasip1` 目标不需要 `SharedArrayBuffer`，也不需要 COOP/COEP 响应头。
+
+> [!IMPORTANT]
+> 请确保框架不会以排除 WASM 文件的方式预打包该包。例如在 Vite 中：
 
 ```ts
 // vite.config.ts

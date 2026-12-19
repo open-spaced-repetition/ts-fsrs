@@ -120,7 +120,10 @@ const parameters = await computeParameters([item], {
 postMessage(parameters)
 ```
 
-`wasm32-wasip1` ターゲットは `SharedArrayBuffer` も COOP/COEP ヘッダも必要としません。WASM アセットが落ちるような形でフレームワークがパッケージを事前バンドルしないようにしてください。たとえば Vite では次のようにします。
+`wasm32-wasip1` ターゲットは `SharedArrayBuffer` も COOP/COEP ヘッダも必要としません。
+
+> [!IMPORTANT]
+> WASM ファイルを除外するような形でフレームワークがパッケージを事前バンドルしないようにしてください。たとえば Vite では次のようにします。
 
 ```ts
 // vite.config.ts

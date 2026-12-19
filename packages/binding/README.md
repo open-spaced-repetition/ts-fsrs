@@ -120,7 +120,10 @@ const parameters = await computeParameters([item], {
 postMessage(parameters)
 ```
 
-The `wasm32-wasip1` target does not need `SharedArrayBuffer` or COOP/COEP headers. Make sure your framework does not prebundle the package in a way that excludes WASM files. For example, in Vite:
+The `wasm32-wasip1` target does not need `SharedArrayBuffer` or COOP/COEP headers.
+
+> [!IMPORTANT]
+> Make sure your framework does not prebundle the package in a way that excludes WASM files. For example, in Vite:
 
 ```ts
 // vite.config.ts
