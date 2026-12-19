@@ -29,3 +29,22 @@ runs:
     - name: Install dependencies
       run: pnpm install --frozen-lockfile
       shell: bash
+
+    - name: Detect Turborepo Remote Cache access
+      id: turbo-remote-cache
+      shell: bash
+      env:
+        EVENT_NAME: ${{ github.event_name }}
+      run: |
+        if [ -n "$TURBO_TEAM" ] && [ -n "$ACTIONS_ID_TOKEN_REQUEST_URL" ]; then
+          echo "enabled=true" >> "$GITHUB_OUTPUT"
+          if [ "$EVENT_NAME" != "push" ]; then
+            echo "TURBO_CACHE=local:rw,remote:r" >> "$GITHUB_ENV"
+          fi
+        fi
+
+    - name: Setup Turborepo Remote Cache
+      if: steps.turbo-remote-cache.outputs.enabled == 'true'
+      uses: vercel/setup-turborepo-remote-cache-action@49d7b1b46ba4c9251e1977986bfe18336feabc8f # v1.1.0
+      with:
+        team: ${{ env.TURBO_TEAM }}
