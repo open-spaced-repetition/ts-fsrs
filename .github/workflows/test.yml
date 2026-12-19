@@ -68,12 +68,8 @@ jobs:
       - name: Test WASI binding
         if: startsWith(inputs.target, 'wasm32-')
         run: pnpm test:ci
-        # Flavor names match their target, except the threaded one, whose
-        # generated flavor is still called wasm32-wasi. Anything unmapped is
-        # passed through so the loader rejects it instead of silently falling
-        # back to the threaded flavor.
         env:
-          FSRS_BINDING_WASI_FLAVOR: ${{ inputs.target == 'wasm32-wasip1-threads' && 'wasm32-wasi' || inputs.target }}
+          FSRS_BINDING_WASI_FLAVOR: ${{ inputs.target }}
 
       - name: Determine docker params
         if: contains(inputs.target, 'unknown-linux-gnu') == true || contains(inputs.target, 'unknown-linux-musl') == true

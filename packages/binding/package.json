@@ -14,41 +14,18 @@
       "require": "./dist/index.js",
       "import": "./dist/index.js",
       "default": "./dist/index.js"
-    },
-    "./emnapi": {
-      "browser": "./dist/browser.js",
-      "types": "./dist/index.d.ts",
-      "require": "./dist/fsrs-binding.wasi.cjs",
-      "default": "./dist/fsrs-binding.wasi-browser.js"
-    },
-    "./dynamic": {
-      "browser": "./dist/dynamic-browser.js",
-      "types": "./dist/dynamic.d.ts",
-      "require": "./dist/dynamic-node.js",
-      "import": "./dist/dynamic-node.js",
-      "default": "./dist/dynamic-node.js"
-    },
-    "./dynamic-wasi": {
-      "browser": "./dist/dynamic-browser.js",
-      "types": "./dist/dynamic.d.ts",
-      "require": "./dist/dynamic-node.js",
-      "import": "./dist/dynamic-node.js",
-      "default": "./dist/dynamic-node.js"
     }
   },
   "license": "MIT",
   "scripts": {
     "artifacts": "napi artifacts -d ./artifacts",
     "build": "napi build --platform --release --esm -o ./dist",
-    "build:wasm": "bash ./build-wasm-threads.sh && pnpm build:dynamic",
-    "build:wasm:threadless": "bash ./build-wasm-threadless.sh && pnpm build:dynamic",
-    "build:dynamic": "node copy-dynamic.js",
+    "build:wasip1": "bash ./build-wasip1.sh",
     "build:debug": "napi build --platform --esm",
     "check:biome": "biome format",
     "check:fix": "biome format --write",
     "check:toml": "taplo format",
-    "check:rs": "cargo fmt && cargo clippy",
-    "typecheck": "tsc --project js/tsconfig.json"
+    "check:rs": "cargo fmt && cargo clippy"
   },
   "devDependencies": {
     "@emnapi/core": "catalog:",
@@ -92,7 +69,6 @@
       "aarch64-unknown-linux-musl",
       "aarch64-linux-android",
       "aarch64-pc-windows-msvc",
-      "wasm32-wasip1-threads",
       "wasm32-wasip1"
     ]
   },
@@ -116,7 +92,6 @@
     "@open-spaced-repetition/binding-linux-arm64-musl": "workspace:^",
     "@open-spaced-repetition/binding-linux-x64-gnu": "workspace:^",
     "@open-spaced-repetition/binding-linux-x64-musl": "workspace:^",
-    "@open-spaced-repetition/binding-wasm32-wasi": "workspace:^",
     "@open-spaced-repetition/binding-wasm32-wasip1": "workspace:^",
     "@open-spaced-repetition/binding-win32-arm64-msvc": "workspace:^",
     "@open-spaced-repetition/binding-win32-x64-msvc": "workspace:^"
