@@ -7,8 +7,8 @@ import {
   FSRSBindingReview,
 } from '@open-spaced-repetition/binding'
 
-const isThreadless = process.env.NAPI_RS_WASI_FLAVOR === 'wasm32-wasip1'
-const testWithThreads = isThreadless ? test.skip : test
+const isWasip1 = process.env.NAPI_RS_WASI_FLAVOR === 'wasm32-wasip1'
+const testNative = isWasip1 ? test.skip : test
 
 describe('FSRS compute_parameters', () => {
   function createMinimalTestItem(): FSRSBindingItem {
@@ -33,7 +33,7 @@ describe('FSRS compute_parameters', () => {
         const parameters = await computeParameters(allItems, {
           enableShortTerm: shortTerm,
           modelVersion: 'FSRS-6',
-          ...(isThreadless
+          ...(isWasip1
             ? {}
             : {
                 progress: (current: number, total: number) => {
@@ -271,7 +271,7 @@ describe('FSRS compute_parameters', () => {
     ).rejects.toThrow('compute_parameters failed')
   })
 
-  testWithThreads(
+  testNative(
     'evaluate_parameters with time series splits',
     async () => {
       if (allItems.length === 0) {
@@ -294,7 +294,7 @@ describe('FSRS compute_parameters', () => {
     180_000
   )
 
-  testWithThreads('returning false aborts computation', async () => {
+  testNative('returning false aborts computation', async () => {
     let callCount = 0
     const result = computeParameters(allItems, {
       enableShortTerm: true,
@@ -314,7 +314,7 @@ describe('FSRS compute_parameters', () => {
     expect(callCount).toBeGreaterThanOrEqual(2)
   })
 
-  testWithThreads.each([
+  testNative.each([
     { name: 'computeParameters', fn: computeParameters },
     {
       name: 'evaluateWithTimeSeriesSplits',

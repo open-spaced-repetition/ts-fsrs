@@ -5,10 +5,6 @@
     "ignoreUnknown": false,
     "includes": [
       ".",
-      "!fsrs-binding.wasi-browser.js",
-      "!fsrs-binding.wasi.cjs",
-      "!wasi-worker.mjs",
-      "!wasi-worker-browser.mjs",
       "!index.js",
       "!index.d.ts",
       "!__tests__",
