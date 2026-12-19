@@ -18,6 +18,10 @@ on:
         type: string
         description: Node version to use (defaults to .nvmrc)
         default: ''
+    secrets:
+      TURBO_REMOTE_CACHE_SIGNATURE_KEY:
+        description: HMAC signing key for Turborepo Remote Cache artifacts
+        required: false
 
 jobs:
   build:

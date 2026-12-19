@@ -71,6 +71,8 @@ jobs:
     uses: ./.github/workflows/build-napi.yml
     with:
       commit-sha: ${{ github.event_name == 'workflow_dispatch' && github.sha || needs.check.outputs.sha }}
+    secrets:
+      TURBO_REMOTE_CACHE_SIGNATURE_KEY: ${{ secrets.TURBO_REMOTE_CACHE_SIGNATURE_KEY }}
   release:
     name: Release
     runs-on: ubuntu-latest
