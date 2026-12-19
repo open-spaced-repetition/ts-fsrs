@@ -39,8 +39,7 @@ The Dev Container will automatically:
 
 - Build the Docker image based on the official Rust image
 - Install Node.js 26 with node-gyp dependencies
-- Set up Rust toolchain with both WASI targets (`wasm32-wasip1` and `wasm32-wasip1-threads`)
-- Install WASI SDK for WebAssembly builds
+- Set up Rust toolchain with the WASI target (`wasm32-wasip1`)
 - Enable and configure pnpm package manager
 - Install all Node.js dependencies
 - Download test data (`revlog.csv`)
@@ -69,7 +68,7 @@ rustc --version   # Should show the installed Rust version
 cargo --version   # Should show the installed Cargo version
 
 # Check WASM target
-rustup target list --installed | grep wasm32-wasip1-threads
+rustup target list --installed | grep wasm32-wasip1
 ```
 
 ## Development Workflow
@@ -147,7 +146,7 @@ cargo build
 cargo test
 
 # Build WASM module
-cargo build --target wasm32-wasip1-threads
+cargo build --target wasm32-wasip1
 ```
 
 ## Available VS Code Extensions

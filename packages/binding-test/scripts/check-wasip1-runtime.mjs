@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { pathToFileURL } from 'node:url'
-// Direct flavor entry: never allow a native or threaded fallback in this check.
+// Direct flavor entry: never allow a native fallback in this check.
 const dir = process.argv[2]
 const entry = process.argv[3]
 assert(Reflect.deleteProperty(globalThis, 'SharedArrayBuffer'))

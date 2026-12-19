@@ -30,22 +30,17 @@
         "RUSTC_WRAPPER"
       ]
     },
-    "@open-spaced-repetition/binding#build:wasm": {
-      "cache": false,
-      "env": ["WASI_SDK_PATH"],
-      "passThroughEnv": ["CARGO_BUILD_RUSTC_WRAPPER", "RUSTC_WRAPPER"],
-      "dependsOn": ["build"]
-    },
-    "@open-spaced-repetition/binding#build:wasm:threadless": {
+    "@open-spaced-repetition/binding#build:wasip1": {
       "outputs": [
         "dist/fsrs-binding.wasip1*",
-        "dist/fsrs-binding.wasm32-wasip1.wasm"
+        "dist/fsrs-binding.wasm32-wasip1.wasm",
+        "dist/browser.js"
       ],
       "passThroughEnv": ["CARGO_BUILD_RUSTC_WRAPPER", "RUSTC_WRAPPER"]
     },
     "@ts-fsrs/website#prepare:packages": {
       "dependsOn": [
-        "@open-spaced-repetition/binding#build:wasm:threadless",
+        "@open-spaced-repetition/binding#build:wasip1",
         "ts-fsrs#build"
       ],
       "cache": false
@@ -154,21 +149,9 @@
       "env": ["TURBO_PLATFORM"]
     },
     "@open-spaced-repetition/binding-test#test": {
-      "dependsOn": [
-        "^build",
-        "@open-spaced-repetition/binding#build:wasm",
-        "@open-spaced-repetition/binding#build:dynamic"
-      ],
+      "dependsOn": ["^build", "@open-spaced-repetition/binding#build:wasip1"],
       "outputs": [],
       "env": ["FSRS_BINDING_WASI_FLAVOR", "TURBO_PLATFORM"]
-    },
-    "@open-spaced-repetition/binding#build:dynamic": {
-      "outputs": [
-        "dist/dynamic-node.js",
-        "dist/dynamic-browser.js",
-        "dist/dynamic.d.ts",
-        "dist/browser.js"
-      ]
     },
     "test:coverage": {
       "dependsOn": ["^build"],
@@ -179,11 +162,7 @@
       "cache": false
     },
     "@open-spaced-repetition/binding-test#test:coverage": {
-      "dependsOn": [
-        "^build",
-        "@open-spaced-repetition/binding#build:wasm",
-        "@open-spaced-repetition/binding#build:dynamic"
-      ],
+      "dependsOn": ["^build", "@open-spaced-repetition/binding#build:wasip1"],
       "outputs": ["coverage/**"],
       "env": ["FSRS_BINDING_WASI_FLAVOR", "TURBO_PLATFORM"]
     },
@@ -228,7 +207,7 @@
       "outputs": []
     },
     "@open-spaced-repetition/binding-test#test:ci": {
-      "dependsOn": ["@open-spaced-repetition/binding#build:dynamic"],
+      "dependsOn": [],
       "outputs": [],
       "cache": false,
       "env": ["FSRS_BINDING_WASI_FLAVOR", "TURBO_PLATFORM"]
@@ -238,7 +217,7 @@
       "outputs": []
     },
     "@open-spaced-repetition/binding-test#test:coverage:ci": {
-      "dependsOn": ["@open-spaced-repetition/binding#build:dynamic"],
+      "dependsOn": [],
       "outputs": ["coverage/**"],
       "cache": false,
       "env": ["FSRS_BINDING_WASI_FLAVOR", "TURBO_PLATFORM"]

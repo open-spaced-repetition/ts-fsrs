@@ -132,7 +132,7 @@
   },
   "devDependencies": {
     "temporal-polyfill": "^1.0.9",
-    "tsdown": "0.23.7",
+    "tsdown": "0.23.8",
     "typescript": "^6.0.3"
   },
   "author": "ishiko",

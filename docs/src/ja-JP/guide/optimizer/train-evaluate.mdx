@@ -55,9 +55,9 @@ const weights = await computeParameters(items, {
 })
 ```
 
-`computeParameters` と `evaluateWithTimeSeriesSplits` は、どのビルドでも Promise を返します。ネイティブ binding はバックグラウンドタスクで実行します。WASI Preview 1 の両ターゲット（`wasm32-wasip1` と `wasm32-wasip1-threads`）は呼び出し元のスレッドで同期的に計算し、その結果を Promise にラップします。ブラウザでは専用 Worker から呼び出してページの応答性を保ってください。Worker は進捗コールバックから `postMessage` でページに進捗を送信できます。
+`computeParameters` と `evaluateWithTimeSeriesSplits` は、どのビルドでも Promise を返します。ネイティブ binding はバックグラウンドタスクで実行します。WASI Preview 1 ターゲット（`wasm32-wasip1`）は呼び出し元のスレッドで同期的に計算し、その結果を Promise にラップします。ブラウザでは専用 Worker から呼び出してページの応答性を保ってください。Worker は進捗コールバックから `postMessage` でページに進捗を送信できます。
 
-WASI p1 の両ターゲットでは、`progress(current, total)` は学習の各 batch が完了した直後に同期的に呼び出されます。`evaluateWithTimeSeriesSplits` では各 split の完了後に呼び出されます。`false` を返すと処理が停止し、Promise が reject されます。コールバックが例外を投げた場合も Promise は reject されます。データ不足などで batch 学習を省略する場合、学習の進捗コールバックは発生しません。`timeout` はネイティブ版の進捗ポーリング間隔（ミリ秒）であり、学習の制限時間ではありません。WASI p1 では無視されます。
+WASI p1 ターゲットでは、`progress(current, total)` は学習の各 batch が完了した直後に同期的に呼び出されます。`evaluateWithTimeSeriesSplits` では各 split の完了後に呼び出されます。`false` を返すと処理が停止し、Promise が reject されます。コールバックが例外を投げた場合も Promise は reject されます。データ不足などで batch 学習を省略する場合、学習の進捗コールバックは発生しません。`timeout` はネイティブ版の進捗ポーリング間隔（ミリ秒）であり、学習の制限時間ではありません。WASI p1 では無視されます。
 
 `enableSchedPenalties` は任意で、既定値は `false` です。`true` にすると、FSRS-7 の間隔の成長と短い間隔へのペナルティを学習損失に追加します。`evaluateWithTimeSeriesSplits` 内部の学習にも適用されますが、FSRS-6 では無視され、スケジューリングの数式は変わりません。
 
