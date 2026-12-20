@@ -22,7 +22,7 @@ defineMiddleware(definition): Middleware
 | --- | --- |
 | `name` | 必填。 |
 | `schema.config` / `card` / `revlog` / `cardInitInput` | 宣告並驗證欄位。 |
-| `schema.reviewInput` | 選用，宣告單次複習的額外輸入欄位；不能定義保留核心鍵（`card`、`grade`、`now`、`desiredRetention`、`rating`、`reviewTime`、`elapsedDays`）。解析後的欄位以唯讀形式公開於 `handlers.review` 與 `handlers.nextInterval` 的 `ctx.input`（`handlers.rollback` 的 `ctx.input` 僅包含 `{ card, revlog }`），不會自動寫入 `card` 或 `revlog`。 |
+| `schema.reviewInput` | 選用，宣告單次複習的額外輸入欄位，不能定義保留核心鍵（`card`、`grade`、`now`、`desiredRetention`、`rating`、`reviewTime`、`elapsedDays`）。解析後的欄位在 `handlers.review` 與 `handlers.nextInterval` 中以唯讀形式公開於 `ctx.input`（`handlers.rollback` 的 `ctx.input` 僅包含 `{ card, revlog }`）。這些欄位是暫態的，除非處理函式主動寫入，否則不會複製到回傳的 `card` 或 `revlog` 上。 |
 | `scheduleStatus` | 宣告可接受的額外狀態，例如 `['buried']`。 |
 | `handlers.nextInterval` | 在複習及直接呼叫 `scheduler.nextInterval()` 時執行間隔策略；在 `next()` 前設定 `ctx.candidate.desiredRetention[ctx.input.grade]`，或在其後調整 `ctx.scheduledDays`。 |
 | `defaultValue.card` | 建立或重設卡片時提供欄位值。 |

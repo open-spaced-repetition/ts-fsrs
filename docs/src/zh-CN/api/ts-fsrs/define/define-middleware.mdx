@@ -22,7 +22,7 @@ defineMiddleware(definition): Middleware
 | --- | --- |
 | `name` | 必需。 |
 | `schema.config` / `card` / `revlog` / `cardInitInput` | 声明并校验字段。 |
-| `schema.reviewInput` | 可选，声明单次复习的额外输入字段；不能定义保留核心键（`card`、`grade`、`now`、`desiredRetention`、`rating`、`reviewTime`、`elapsedDays`）。解析后的字段以只读形式暴露在 `handlers.review` 与 `handlers.nextInterval` 的 `ctx.input` 上（`handlers.rollback` 的 `ctx.input` 仅包含 `{ card, revlog }`），不会自动写入 `card` 或 `revlog`。 |
+| `schema.reviewInput` | 可选，声明单次复习的额外输入字段，不能定义保留核心键（`card`、`grade`、`now`、`desiredRetention`、`rating`、`reviewTime`、`elapsedDays`）。解析后的字段在 `handlers.review` 与 `handlers.nextInterval` 中以只读形式暴露于 `ctx.input`（`handlers.rollback` 的 `ctx.input` 仅包含 `{ card, revlog }`）。这些字段是瞬态的，除非处理函数主动写入，否则不会复制到返回的 `card` 或 `revlog` 上。 |
 | `scheduleStatus` | 声明可接受的额外状态，例如 `['buried']`。 |
 | `handlers.nextInterval` | 在复习及直接调用 `scheduler.nextInterval()` 时执行间隔策略；在 `next()` 前设置 `ctx.candidate.desiredRetention[ctx.input.grade]`，或在其后调整 `ctx.scheduledDays`。 |
 | `defaultValue.card` | 创建或遗忘卡片时提供字段。 |

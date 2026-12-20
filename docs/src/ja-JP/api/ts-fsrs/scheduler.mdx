@@ -29,7 +29,7 @@ import schedulerCode from '@/snippets/run-code/api/ts-fsrs/scheduler.ts?raw'
 
 ## レビューごとの追加登録入力（`reviewInput`）
 
-モデルまたはいずれかのミドルウェアが `schema.reviewInput` を宣言している場合、`review` と `preview` ではトップレベルに渡し（`preview` は一度だけパースして全候補グレード間で共有）、単独の `nextInterval` では**第 3 引数**に渡し、`forward` では**各 `history` 項目**に明示的に渡します。`newCard`・`forget`・`rollback` は `reviewInput` を受け付けません。
+モデルまたはいずれかのミドルウェアが `schema.reviewInput` を宣言している場合、`review` と `preview` では入力オブジェクトのプロパティとして渡し（`card`・`grade`・`now` と並列。`preview` は一度だけパースして全候補グレード間で共有）、単独の `nextInterval` では**第 3 引数**に渡し、`forward` では**各 `history` 項目**に明示的に渡します。`newCard`・`forget`・`rollback` は `reviewInput` を受け付けません。
 
 ```ts twoslash file="../../../snippets/run-code/api/ts-fsrs/review-input.ts"
 ```

@@ -22,7 +22,7 @@ defineMiddleware(definition): Middleware
 | --- | --- |
 | `name` | 必須。 |
 | `schema.config` / `card` / `revlog` / `cardInitInput` | フィールドを宣言し検証します。 |
-| `schema.reviewInput` | 省略可能。レビューごとの追加登録入力フィールドを宣言します（予約済みコアキー `card`・`grade`・`now`・`desiredRetention`・`rating`・`reviewTime`・`elapsedDays` は定義不可）。パース結果は `handlers.review` と `handlers.nextInterval` の `ctx.input` に読み取り専用で公開されます（`handlers.rollback` の `ctx.input` は `{ card, revlog }` のみ）。カードや revlog には自動保存されません。 |
+| `schema.reviewInput` | 省略可能。レビューごとの追加登録入力フィールドを宣言します（予約済みコアキー `card`・`grade`・`now`・`desiredRetention`・`rating`・`reviewTime`・`elapsedDays` は定義不可）。パース結果は `handlers.review` と `handlers.nextInterval` の `ctx.input` に読み取り専用で公開されます（`handlers.rollback` の `ctx.input` は `{ card, revlog }` のみ）。これらは一時的な入力であり、ハンドラが明示的に書き込まない限り返されるカードや revlog にはコピーされません。 |
 | `scheduleStatus` | `['buried']` など、受け入れる追加の状態を宣言します。 |
 | `handlers.nextInterval` | 復習と `scheduler.nextInterval()` の直接呼び出しで間隔ポリシーを実行します。`next()` の前に `ctx.candidate.desiredRetention[ctx.input.grade]`、または後に `ctx.scheduledDays` を調整します。 |
 | `defaultValue.card` | カードの作成時や forget 時にフィールドを提供します。 |
