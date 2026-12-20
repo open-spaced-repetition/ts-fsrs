@@ -29,7 +29,7 @@ import schedulerCode from '@/snippets/run-code/api/ts-fsrs/scheduler.ts?raw'
 
 ## 单次复习输入（`reviewInput`）
 
-当模型或任意中间件声明了 `schema.reviewInput` 时：在 `review` 与 `preview` 的顶层传入这些字段（`preview` 解析一次并在所有候选评分间共享）；在独立调用 `nextInterval` 时于**第三个参数**传入；在 `forward` 中则须在**每条 `history` 项**上显式传入。`newCard`、`forget` 与 `rollback` 不接受 `reviewInput`。
+当模型或任意中间件声明了 `schema.reviewInput` 时：在 `review` 与 `preview` 的输入对象中传入这些字段（与 `card`、`grade`、`now` 平级；`preview` 解析一次并在所有候选评分间共享）；在独立调用 `nextInterval` 时于**第三个参数**传入；在 `forward` 中则须在**每条 `history` 项**上显式传入。`newCard`、`forget` 与 `rollback` 不接受 `reviewInput`。
 
 ```ts twoslash file="../../../snippets/run-code/api/ts-fsrs/review-input.ts"
 ```

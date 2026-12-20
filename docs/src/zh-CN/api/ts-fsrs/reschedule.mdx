@@ -50,10 +50,10 @@ const result = reschedule.reschedule({ history, initialCard: card })
 
 ## 单次复习输入（`reviewInput`）
 
-当调度器的模型或中间件声明了 `schema.reviewInput` 时，`replay` 与 `reschedule` 针对每条**非手动** `history` 项使用的校验 schema 不同（手动评分条目会在解析 `reviewInput` 前被跳过）：
+手动评分条目会在解析 `reviewInput` 前被跳过。对于每条非手动历史项：
 
-- `replay({ history, initialState? })` 仅运行 `scheduler.model.forward`，每条非手动记录仅按 `model.schema.reviewInput` 校验（仅当该 schema 要求时才必填），不读取中间件的 `reviewInput` 字段。
-- `reschedule({ history, initialCard? })` 运行 `scheduler.forward`，每条非手动记录会按模型与所有中间件声明的 `reviewInput` schema 校验（除非对应 schema 将字段设为可选或提供默认值，如下例中 `boost` 默认为 `1`，否则为必填）。
+- `replay({ history, initialState? })` 仅运行 `scheduler.model.forward`，因此只按 `model.schema.reviewInput` 校验。
+- `reschedule({ history, initialCard? })` 运行 `scheduler.forward`，因此同时按模型与所有已启用中间件的 `reviewInput` schema 校验（schema 中可选或带默认值的字段，如下例中的 `boost`，可省略）。
 
 ```ts twoslash file="../../../snippets/run-code/api/ts-fsrs/review-input.ts"
 ```

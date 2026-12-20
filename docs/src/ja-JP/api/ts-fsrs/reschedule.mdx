@@ -50,10 +50,10 @@ const result = reschedule.reschedule({ history, initialCard: card })
 
 ## レビューごとの追加登録入力（`reviewInput`）
 
-スケジューラのモデルまたはミドルウェアが `schema.reviewInput` を宣言している場合、`replay` と `reschedule` で各**非手動** `history` 項目を検証するスキーマが異なります（手動評価の項目は `reviewInput` のパース前に除外されます）：
+手動評価の項目は `reviewInput` のパース前に除外されます。各非手動履歴項目について：
 
-- `replay({ history, initialState? })` は `scheduler.model.forward` のみを実行するため、各非手動項目は `model.schema.reviewInput` のみで検証されます（そのスキーマで必須のフィールドのみ必要）。ミドルウェアの `reviewInput` フィールドは読み取られません。
-- `reschedule({ history, initialCard? })` は `scheduler.forward` を実行するため、各非手動項目はモデルとすべてのミドルウェアが宣言した `reviewInput` スキーマで検証されます（下の例でデフォルト `1` を持つ `boost` のように、スキーマ側で省略可能またはデフォルト値がある場合を除き必須です）。
+- `replay({ history, initialState? })` は `scheduler.model.forward` のみを実行するため、`model.schema.reviewInput` のみで検証されます。
+- `reschedule({ history, initialCard? })` は `scheduler.forward` を実行するため、モデルと有効なすべてのミドルウェアの `reviewInput` スキーマで検証されます（下の例の `boost` のように、スキーマ側で省略可能またはデフォルト値を持つフィールドは省略できます）。
 
 ```ts twoslash file="../../../snippets/run-code/api/ts-fsrs/review-input.ts"
 ```

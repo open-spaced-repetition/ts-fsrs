@@ -22,7 +22,7 @@ defineMiddleware(definition): Middleware
 | --- | --- |
 | `name` | Required. |
 | `schema.config` / `card` / `revlog` / `cardInitInput` | Declare and validate fields. |
-| `schema.reviewInput` | Optional schema for extra per-review input fields; cannot define reserved core keys (`card`, `grade`, `now`, `desiredRetention`, `rating`, `reviewTime`, `elapsedDays`). Parsed fields are exposed read-only on `ctx.input` in `handlers.review` and `handlers.nextInterval` (not `handlers.rollback`, whose `ctx.input` only carries `{ card, revlog }`), and are never stored on the card or revlog automatically. |
+| `schema.reviewInput` | Optional schema for extra per-review input fields. Cannot define reserved core keys (`card`, `grade`, `now`, `desiredRetention`, `rating`, `reviewTime`, `elapsedDays`). Parsed fields are read-only in `ctx.input` inside `handlers.review` and `handlers.nextInterval` (not `handlers.rollback`, whose `ctx.input` only carries `{ card, revlog }`). They are transient and are not copied onto the returned card or revlog unless a handler writes them. |
 | `scheduleStatus` | Declares extra accepted statuses, for example `['buried']`. |
 | `handlers.nextInterval` | Runs interval policies for review and direct `scheduler.nextInterval()` queries; update `ctx.candidate.desiredRetention[ctx.input.grade]` before `next()` or `ctx.scheduledDays` afterward. |
 | `defaultValue.card` | Supply fields when creating or forgetting a card. |

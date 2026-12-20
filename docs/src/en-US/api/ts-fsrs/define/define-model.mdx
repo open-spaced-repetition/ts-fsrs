@@ -70,7 +70,7 @@ The initial Good review yields stability `2.3065` and difficulty `2.1181`; `next
 
 ### Per-review input (`schema.reviewInput`)
 
-Declare `schema.reviewInput` when `step` and `forward` need transient per-review signals that do not belong on the card or revlog. The scheduler parses the model's schema once per call and passes the frozen result as `reviewInput` to `model.step`.
+Declare `schema.reviewInput` when `step` and `forward` need transient per-review signals that do not belong on the card or revlog. The scheduler passes the parsed fields as `reviewInput` to `model.step`.
 
 ```ts twoslash file="../../../../snippets/run-code/api/ts-fsrs/review-input.ts"
 ```
