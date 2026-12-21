@@ -116,7 +116,7 @@ checksum = "252afb9ae5eaa683babdc6a068b3f5726eb19e05070c731f9b2a23a7c3e8ed34"
 [[package]]
 name = "fsrs"
 version = "7.0.0"
-source = "git+https://github.com/open-spaced-repetition/fsrs-rs?rev=158a1151ee221535b3b328ba1c9d3be4ad534599#158a1151ee221535b3b328ba1c9d3be4ad534599"
+source = "git+https://github.com/open-spaced-repetition/fsrs-rs?rev=e289a7a17085c8ca4c5a36b58a0c68e6d9784f88#e289a7a17085c8ca4c5a36b58a0c68e6d9784f88"
 dependencies = [
  "bytemuck",
  "itertools 0.15.0",
