@@ -13,7 +13,7 @@ description: defineChrono のリファレンス——スケジューラ向けの
 defineChrono(definition): Chrono
 ```
 
-定義には `schema`、`normalize`、`defaultValue`、`create` ファクトリが含まれます。
+定義には `schema`、`normalize`、`defaultValue`、`create` ファクトリが含まれます。任意の `timeBasis` のデフォルトは `'scheduled'` です。`'reviewed'` にすると、書き込まれるのは実際の復習時刻になり、スケジューラは復習時に次の間隔を求めません。
 
 `normalize` は `ChronoTimeNormalizer` 型の Standard Schema で、`ChronoNormalizedTime<Time>`（`{ previous: Time | null, current: Time }`）を出力します。`defineChrono` には互換性のあるスキーマ、または `{ value }` / `{ issues }` を返す検証コールバックを渡せます。生成された定義ではスキーマとして公開されます。
 

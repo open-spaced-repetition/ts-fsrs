@@ -21,6 +21,7 @@ defineMiddleware(definition): Middleware
 | `schema.config` / `card` / `revlog` / `cardInitInput` | 宣告並驗證欄位。 |
 | `scheduleStatus` | 宣告可接受的額外狀態，例如 `['buried']`。 |
 | `handlers.nextInterval` | 在複習及直接呼叫 `scheduler.nextInterval()` 時執行間隔策略；在 `next()` 前設定 `ctx.candidate.desiredRetention[ctx.input.grade]`，或在其後調整 `ctx.scheduledDays`。 |
+| `requiresInterval` | `handlers.review` 讀取 `ctx.scheduledDays` 但沒有宣告 `handlers.nextInterval` 時設為 `true`。Chrono 的時間基準為 `'reviewed'` 的排程器會拒絕這類中介軟體，以及所有帶 `handlers.nextInterval` 的中介軟體。 |
 | `defaultValue.card` | 建立或重設卡片時提供欄位值。 |
 | `handlers.review` / `handlers.rollback` | 環繞 `next()` 執行；更新 `ctx.result`。 |
 
