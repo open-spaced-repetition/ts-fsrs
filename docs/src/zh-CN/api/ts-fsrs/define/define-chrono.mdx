@@ -13,7 +13,7 @@ description: defineChrono 参考 —— 为调度器定义自定义时间抽象
 defineChrono(definition): Chrono
 ```
 
-定义携带 `schema`、`normalize`、`defaultValue` 与一个 `create` 工厂。
+定义携带 `schema`、`normalize`、`defaultValue` 与一个 `create` 工厂。可选的 `timeBasis` 默认为 `'scheduled'`；设为 `'reviewed'` 时，写入的是实际复习时间，调度器在复习时不求解下一次间隔。
 
 `normalize` 是一个 `ChronoTimeNormalizer` Standard Schema，输出 `ChronoNormalizedTime<Time>`（`{ previous: Time | null, current: Time }`）。向 `defineChrono` 传入兼容的 schema，或返回 `{ value }` / `{ issues }` 的校验回调；生成的定义将其暴露为 schema。
 

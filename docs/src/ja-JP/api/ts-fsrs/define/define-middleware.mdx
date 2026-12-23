@@ -21,6 +21,7 @@ defineMiddleware(definition): Middleware
 | `schema.config` / `card` / `revlog` / `cardInitInput` | フィールドを宣言し検証します。 |
 | `scheduleStatus` | `['buried']` など、受け入れる追加の状態を宣言します。 |
 | `handlers.nextInterval` | 復習と `scheduler.nextInterval()` の直接呼び出しで間隔ポリシーを実行します。`next()` の前に `ctx.candidate.desiredRetention[ctx.input.grade]`、または後に `ctx.scheduledDays` を調整します。 |
+| `requiresInterval` | `handlers.review` が `handlers.nextInterval` を宣言せずに `ctx.scheduledDays` を読む場合に `true` にします。時間基準が `'reviewed'` の Chrono を使うスケジューラは、このミドルウェアと `handlers.nextInterval` を持つすべてのミドルウェアを拒否します。 |
 | `defaultValue.card` | カードの作成時や forget 時にフィールドを提供します。 |
 | `handlers.review` / `handlers.rollback` | `next()` の周囲で実行し、`ctx.result` を更新します。 |
 

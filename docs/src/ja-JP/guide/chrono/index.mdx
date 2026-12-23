@@ -5,6 +5,7 @@ description: ts-fsrs の時間表現を選び、normalize と日数演算を理�
 
 import RunCode from '../../../components/RunCode'
 import chronoCode from '@/snippets/run-code/chrono.ts?raw'
+import reviewedCode from '@/snippets/run-code/chrono-reviewed.ts?raw'
 
 # Chrono の概要
 
@@ -59,3 +60,25 @@ Date と Temporal では、`previous` は `lastReviewAt`、`current` は `dueAt`
 同じ2時間の差でも、UTC 日付のプリセットでは `1`、カスタム Chrono では `0.08333333333333333` になります。`add(from, 0.5)` は12時間を加算し、1月2日 11:00 UTC を返します。
 
 このカスタム Chrono は固定の経過時間を計算し、現地の暦日や夏時間は扱いません。こうした暦のルールが必要な場合は Temporal プリセットを選んでください。モデルとスケジューリングポリシーの組み合わせ方は[アーキテクチャ](../architecture)を参照してください。
+
+## 間隔を求めない Chrono を定義する
+
+保存済みの期限ではなく現在の想起確率から復習するカードを選ぶアプリケーションでは、Chrono に `timeBasis: 'reviewed'` を指定します。デフォルトの `'scheduled'` では、Chrono が書き込むのは予定の時刻です。復習時に次の間隔を求め、カードの期限を保存します。`'reviewed'` では実際の復習時刻を書き込みます。復習時に間隔を求めず、`add` も呼ばないため、カードに `dueAt` は必要ありません。
+
+ts-fsrs にこのためのプリセットはありません。次の例では、Date プリセットの設定、時刻 schema、日数の計算を再利用し、保存するフィールドを Zod schema で宣言して、独自に定義します。
+
+```ts twoslash file="../../../snippets/run-code/chrono-reviewed.ts" fold height=520
+```
+
+<RunCode code={reviewedCode} />
+
+想起確率は 1 月 4 日の 0.915 から 1 月 8 日の 0.885 に下がります。ここでカードを評価すると、新しい `lastReviewAt` だけが保存され、`dueAt` はありません。ロールバックすると 1 月 1 日に戻ります。
+
+- `normalize` は前回の復習時刻を `previous` として返します。`current` は復習時刻で、復習時は `time`、ロールバック時は revlog の `reviewTime` です。
+- `defaultValue` が受け取る `time` は、イベントが起きた時刻です。card のデフォルトは `newCard` と `forget` でも実行され、そのとき `previous` は `null` です。
+- New カードの経過日数はゼロです。それ以外のカードには前回の復習時刻が必要で、ない場合は復習が `SRSSchemaError` を投げます。
+- 学習や再学習のステップは設定されないため、Again と評価してもカードは Review 状態のままです。
+
+:::note 間隔ポリシーは拒否されます
+この Chrono を使うスケジューラに、`nextInterval` ハンドラを宣言するミドルウェアや `requiresInterval` を設定したミドルウェアがあると、`.create()` は `SRSOperationError` を投げます。目標保持率、ファジング、学習ステップ、最大間隔、単調間隔、Cost ADR、scheduled-days の各ミドルウェアが該当します。独自のミドルウェアが `ctx.scheduledDays` を書き込むと、復習も `SRSOperationError` を投げます。間隔が必要なときは `scheduler.nextInterval(...)` または `scheduler.model.nextInterval(...)` で個別に求められます。どちらもカードには書き込みません。
+:::
