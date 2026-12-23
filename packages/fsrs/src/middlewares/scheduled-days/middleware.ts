@@ -7,6 +7,7 @@ import { scheduledDaysFieldsSchema } from './schema.js'
 /** Register before interval middleware so it records their final value on unwind. */
 export const schedulerScheduledDaysMiddleware = defineMiddleware({
   name: Symbol('ts-fsrs.scheduled-days'),
+  requiresInterval: true,
   schema: {
     config: fractionalDaysConfigSchema,
     card: scheduledDaysFieldsSchema,

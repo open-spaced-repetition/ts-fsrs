@@ -1,6 +1,11 @@
 import { describe, expect, expectTypeOf, it, vi } from 'vitest'
 import type { SchemaOutput, StandardSchemaV1 } from './index.js'
-import { defineSchema, parse, SRSSchemaError } from './validators.js'
+import {
+  defineSchema,
+  parse,
+  SRSOperationError,
+  SRSSchemaError,
+} from './validators.js'
 
 const sizeSchema = defineSchema<'small' | 'large'>((value) =>
   value === 'small' || value === 'large'
@@ -43,6 +48,15 @@ describe('standard schema helpers', () => {
 
   it('parse() throws SRSSchemaError on invalid input', () => {
     expect(() => parse(sizeSchema, 'medium')).toThrow(SRSSchemaError)
+  })
+
+  it('names usage errors SRSOperationError, apart from schema errors', () => {
+    const error = new SRSOperationError('Unsupported call')
+
+    expect(error).toBeInstanceOf(Error)
+    expect(error).not.toBeInstanceOf(SRSSchemaError)
+    expect(error.name).toBe('SRSOperationError')
+    expect(error.message).toBe('Unsupported call')
   })
 
   it('rejects async Standard Schema validation and logs rejections', async () => {

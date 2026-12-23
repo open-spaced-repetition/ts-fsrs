@@ -80,7 +80,8 @@ export interface ChronoNormalizedTime<Time> {
   readonly previous: Time | null
   /**
    * Normalized time value; Date/Temporal presets use the dueAt value
-   * stored on the card or revlog.
+   * stored on the card or revlog. A `reviewed` time basis has no due time and
+   * uses the time of the review instead.
    */
   readonly current: Time
 }
@@ -141,13 +142,30 @@ export type ChronoTimeNormalizerRuntimeSchema =
 // ==========
 // Chrono
 // ==========
+/**
+ * What the times written by a chronology mean.
+ *
+ * - `scheduled`: a review solves the next interval and the card stores when it
+ *   is next planned.
+ * - `reviewed`: a review solves no interval and the card stores only when it
+ *   was last reviewed.
+ *
+ * Named apart from the `review` schedule status so both literal unions keep
+ * their declared order in editor hovers.
+ */
+export type ChronoTimeBasis = 'scheduled' | 'reviewed'
+
 export interface ChronoDefaultCtx<
   Config,
   Value,
   Key extends 'card' | 'revlog' = 'revlog',
 > {
   readonly config: Readonly<Config>
-  /** Due time being written: the next one for cards, the pre-review one for revlogs. */
+  /**
+   * `scheduled` time basis: the planned time being written, the next due time
+   * for cards and the pre-review one for revlogs. `reviewed` time basis: the
+   * actual time of the event, the review itself or the card's creation.
+   */
   readonly time: Value
   /** Cards store the time of the previous event, or null if there is no previous event; revlogs receive normalized times where `current` is the time at that event. */
   readonly previous?: Key extends 'card'
@@ -202,6 +220,8 @@ export type ChronoCreate<Env extends BlankChronoEnv = BlankChronoEnv> = [
       }) => ChronoCore<SchemaOutput<Env['time']>>
 
 export interface Chrono<Env extends BlankChronoEnv = BlankChronoEnv> {
+  /** Defaults to `scheduled`. */
+  readonly timeBasis?: ChronoTimeBasis
   readonly schema: ChronoSchema<Env>
   readonly normalize: ChronoTimeNormalizer<Env>
   readonly defaultValue: ChronoDefaultValue<Env>
