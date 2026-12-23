@@ -21,6 +21,8 @@ import {
   elapsedDaysSchema,
   parse,
   runMiddlewares,
+  SRSOperationError,
+  SRSSchemaError,
   scheduledDaysSchema,
 } from '@/schema/index.js'
 import type { ScheduleResult } from './fields.js'
@@ -184,6 +186,8 @@ export class BaseScheduler<
   readonly chrono: ReturnType<C['create']>
   readonly ratings: BaseSchedulerCore<Env, M, C>['ratings']
   private readonly schedulerDefinition: SchedulerDefinition<M, C>
+  /** The chronology records review times and no interval is solved. */
+  private readonly hasReviewedTimeBasis: boolean
   private readonly defaultValue: SchedulerDefaultValue<Env>
   private readonly schema: SchedulerSchema<Env>
   private readonly nextIntervalHandlers: readonly (
@@ -213,6 +217,7 @@ export class BaseScheduler<
       middlewares = [],
     } = ctx
     this.schedulerDefinition = Object.freeze({ model, chrono })
+    this.hasReviewedTimeBasis = chrono.timeBasis === 'reviewed'
     this.ratings = (ratings ?? defaultSchedulerRatings) as typeof this.ratings
     this.schema = schema
     this.defaultValue = defaultValue
@@ -513,6 +518,15 @@ export class BaseScheduler<
       }
     ) as PreparedReview<Env>['time']
 
+    if (
+      this.hasReviewedTimeBasis &&
+      card.state !== State.New &&
+      time.previous == null
+    ) {
+      throw new SRSSchemaError([
+        { message: 'Expected the last review time of a reviewed card' },
+      ])
+    }
     const _elapsedDays =
       card.state === State.New
         ? 0
@@ -612,16 +626,10 @@ export class BaseScheduler<
       result: { card: {}, revlog: {} },
     }
 
+    // The interval is solved by the innermost middleware defineScheduler
+    // appends; the candidate caches the step it already ran.
     runMiddlewares(this.reviewIntervalHandlers, ctx, (ctx) => {
-      const memoryState = ctx.candidate.step(ctx.input.grade)
-      ctx.scheduledDays ??= ctx.candidate.nextInterval(
-        memoryState,
-        parse(
-          desiredRetentionSchema,
-          ctx.candidate.desiredRetention[ctx.input.grade]
-        )
-      )
-      this.finalizeReview(prepared, ctx, memoryState)
+      this.finalizeReview(prepared, ctx, ctx.candidate.step(ctx.input.grade))
     })
     this.applyReviewChronoDefaults(prepared, ctx)
     return ctx.result
@@ -691,7 +699,13 @@ export class BaseScheduler<
       scheduledDays,
       input: { now },
     } = ctx
-    if (scheduledDays === undefined) {
+    if (this.hasReviewedTimeBasis) {
+      if (scheduledDays !== undefined) {
+        throw new SRSOperationError(
+          'Unexpected scheduledDays: a chrono with a reviewed time basis schedules no interval'
+        )
+      }
+    } else if (scheduledDays === undefined) {
       throw new Error('Expected scheduledDays after review middleware')
     }
     const chronoCardDefault = this.schedulerDefinition.chrono.defaultValue?.card
@@ -700,7 +714,10 @@ export class BaseScheduler<
         result.card,
         chronoCardDefault({
           config: this.config,
-          time: this.chrono.add(now, scheduledDays),
+          time:
+            scheduledDays === undefined
+              ? now
+              : this.chrono.add(now, scheduledDays),
           previous: now,
         })
       )
@@ -713,7 +730,7 @@ export class BaseScheduler<
         result.revlog,
         chronoRevlogDefault({
           config: this.config,
-          time: prepared.time.current,
+          time: this.hasReviewedTimeBasis ? now : prepared.time.current,
           previous: { previous: prepared.time.previous, current: now },
         })
       )

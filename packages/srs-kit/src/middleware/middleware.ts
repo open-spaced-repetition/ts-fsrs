@@ -139,6 +139,12 @@ export interface Middleware<
 > {
   readonly name: Name
   readonly scheduleStatus?: MiddlewareScheduleStatus<Env>
+  /**
+   * Set when a review handler reads `ctx.scheduledDays` without declaring a
+   * nextInterval handler. Chronologies with a `reviewed` time basis solve no
+   * interval and reject such middleware.
+   */
+  readonly requiresInterval?: boolean
 
   readonly schema?: {
     readonly config?: Env['config']
@@ -215,6 +221,7 @@ type MiddlewareDefinition<
 > = {
   readonly name: Name
   readonly scheduleStatus?: readonly Status[]
+  readonly requiresInterval?: boolean
   readonly schema?: Schema
   readonly defaultValue?: Middleware<
     Name,
