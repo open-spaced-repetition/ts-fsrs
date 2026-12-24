@@ -3,6 +3,9 @@ title: defineModel
 description: defineModel 的參考——把模型定義連同其 schema 與模型核心包裝起來
 ---
 
+import RunCode from '../../../../components/RunCode'
+import reviewInputCode from '@/snippets/run-code/api/ts-fsrs/review-input.ts?raw'
+
 # defineModel
 
 **匯入：** `import { defineModel } from 'ts-fsrs'`
@@ -18,6 +21,17 @@ defineModel(definition): Model
 **評分方案（`ratings`）** — 選用的 `RatingScale`，宣告模型的非手動評分、遺忘評分與手動評分。每一項為 `{ value: number, lapse?: boolean, manual?: boolean }`：`lapse` 表示遺忘評分，`manual` 表示手動評分；兩者皆為 `true` 的項目會被 `defineScheduler` 拒絕。一般物件無需 `as const`；如需保留評分的字面值型別，可加上 `as const` 或直接內嵌傳入評分方案。省略 `ratings` 時預設使用 `defaultRatingScale`（Manual `0`、Again `1`、Hard `2`、Good `3`、Easy `4`）。`ModelRatingOf<typeof MyModel>` 會回傳評分聯合型別，`ModelGradeOf<typeof MyModel>` 會回傳可能的非手動評分聯合型別（未明確標記為手動的評分）。對於字面值型別的評分值，若 `manual` 的型別被擴大為 `boolean`，該值仍算作可能的非手動評分，但模型核心的輸入型別只接受評分方案型別中沒有 `manual` 標記、或標記為字面值 `manual: false` 的值。框架不會在直接呼叫 `model.forward` 時額外執行執行期評分驗證；`scheduler.forward()` 會在重播前驗證歷史評分。
 
 **回傳** — 一個 `Model`，可作為 `model` 傳給 `defineScheduler({ model, chrono })`。
+
+## 單次複習輸入（`schema.reviewInput`）
+
+宣告選用的 `schema.reviewInput`，以在排程器呼叫中接收與 `card`、`grade` 平級的暫態輸入欄位（不能定義保留核心鍵 `card`、`grade`、`now`、`desiredRetention`、`rating`、`reviewTime`、`elapsedDays`），且永遠不會自動儲存到 `card` 或 `revlog` 上。僅當模型宣告了 `schema.reviewInput` 時，`model.step` 才會額外收到凍結的 `reviewInput`（在同一次 `review` / `preview` 呼叫的所有評分間共用），`model.forward` 的每筆歷史項目也會攜帶 `reviewInput`。
+
+```ts twoslash file="../../../../snippets/run-code/api/ts-fsrs/review-input.ts"
+```
+
+<RunCode code={reviewInputCode} />
+
+當 `hintUsed: true` 時，`hintModel.step` 維持 stability 為 `1`（而非翻倍為 `2`）；`boostMiddleware` 將間隔乘以 `2`，排程至 `2026-01-03T00:00:00.000Z`。
 
 **有版本的模型** — 依版本匯出於 `ts-fsrs/models/fsrs-*`。
 
