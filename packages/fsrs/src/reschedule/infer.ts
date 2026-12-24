@@ -2,6 +2,7 @@ import type {
   AnySchedulerCore,
   ForwardItem,
   Grade,
+  IsAny,
   IsSameType,
   Prettify,
   Rating,
@@ -37,6 +38,30 @@ export type ScheduleResultOf<Scheduler extends AnySchedulerCore> = ReturnType<
   Scheduler['forward']
 >[number]
 
+type ForwardItemFieldsOf<Scheduler extends AnySchedulerCore> = Omit<
+  Parameters<Scheduler['forward']>[0]['history'][number],
+  'rating' | 'reviewTime'
+>
+
+/** Review input fields of each scheduler history item; none add nothing. */
+export type ReviewInputOf<Scheduler extends AnySchedulerCore> = [
+  keyof ForwardItemFieldsOf<Scheduler>,
+] extends [never]
+  ? unknown
+  : ForwardItemFieldsOf<Scheduler>
+
+type ModelReviewInputFieldsOf<Scheduler extends AnySchedulerCore> = SchemaInput<
+  NonNullable<Scheduler['definition']['model']['schema']['reviewInput']>
+>
+
+/** Review input fields of the model, the only ones replay reads. */
+export type ModelReviewInputOf<Scheduler extends AnySchedulerCore> =
+  IsAny<ModelReviewInputFieldsOf<Scheduler>> extends true
+    ? unknown
+    : [ModelReviewInputFieldsOf<Scheduler>] extends [never]
+      ? unknown
+      : ModelReviewInputFieldsOf<Scheduler>
+
 // The default branch spells out `Rating` so hovers keep the alias name.
 type RescheduleRatingField<R extends number> =
   IsSameType<R, Rating> extends true
@@ -45,13 +70,13 @@ type RescheduleRatingField<R extends number> =
 
 /**
  * A review the scheduler can replay, widened to accept manual ratings so they
- * can be filtered out instead of rejected.
+ * can be filtered out instead of rejected, with its review input `Fields`.
  */
-export type RescheduleReview<Time, R extends number = Rating> = Omit<
-  ForwardItem<Time>,
-  'rating'
-> &
-  RescheduleRatingField<R>
+export type RescheduleReview<
+  Time,
+  R extends number = Rating,
+  Fields = unknown,
+> = Omit<ForwardItem<Time>, 'rating'> & RescheduleRatingField<R> & Fields
 
 export type NonManualReview<Time, G extends number = Grade> = ForwardItem<
   Time,
@@ -62,13 +87,19 @@ export interface ReplayInput<
   MemoryState extends object,
   Time,
   R extends number = Rating,
+  Fields = unknown,
 > {
-  readonly history: readonly RescheduleReview<Time, R>[]
+  readonly history: readonly RescheduleReview<Time, R, Fields>[]
   readonly initialState?: Readonly<MemoryState> | null
 }
 
-export interface RescheduleInput<Card, Time, R extends number = Rating> {
-  readonly history: readonly RescheduleReview<Time, R>[]
+export interface RescheduleInput<
+  Card,
+  Time,
+  R extends number = Rating,
+  Fields = unknown,
+> {
+  readonly history: readonly RescheduleReview<Time, R, Fields>[]
   readonly initialCard?: Card
 }
 
