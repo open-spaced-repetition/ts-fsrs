@@ -201,7 +201,7 @@ jobs:
 
       - name: Comment deployment started
         if: steps.reauthorize.outputs.deploy == 'true'
-        uses: marocchino/sticky-pull-request-comment@ce9fea08e4be7d9049893dc16adce10d344b6b2c # v4.0.0
+        uses: marocchino/sticky-pull-request-comment@c3e6139e1aa911ef0265c0fbefdcf036f68acdfe # v4.0.2
         with:
           number_force: ${{ needs.resolve.outputs.pr-number }}
           header: docs-preview
@@ -276,7 +276,7 @@ jobs:
 
       - name: Comment deployment complete
         if: steps.reauthorize.outputs.deploy == 'true'
-        uses: marocchino/sticky-pull-request-comment@ce9fea08e4be7d9049893dc16adce10d344b6b2c # v4.0.0
+        uses: marocchino/sticky-pull-request-comment@c3e6139e1aa911ef0265c0fbefdcf036f68acdfe # v4.0.2
         with:
           number_force: ${{ needs.resolve.outputs.pr-number }}
           header: docs-preview
@@ -288,7 +288,7 @@ jobs:
 
       - name: Comment delivery failed
         if: failure() && steps.reauthorize.outputs.deploy == 'true'
-        uses: marocchino/sticky-pull-request-comment@ce9fea08e4be7d9049893dc16adce10d344b6b2c # v4.0.0
+        uses: marocchino/sticky-pull-request-comment@c3e6139e1aa911ef0265c0fbefdcf036f68acdfe # v4.0.2
         with:
           number_force: ${{ needs.resolve.outputs.pr-number }}
           header: docs-preview
@@ -363,7 +363,7 @@ jobs:
 
       - name: Comment cleanup complete
         if: steps.cleanup.outputs.cleaned == 'true'
-        uses: marocchino/sticky-pull-request-comment@ce9fea08e4be7d9049893dc16adce10d344b6b2c # v4.0.0
+        uses: marocchino/sticky-pull-request-comment@c3e6139e1aa911ef0265c0fbefdcf036f68acdfe # v4.0.2
         with:
           number_force: ${{ needs.resolve.outputs.pr-number }}
           header: docs-preview
