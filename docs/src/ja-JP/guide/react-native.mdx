@@ -104,17 +104,17 @@ Hermes には組み込みの `Temporal` がありません。[`temporalInstantCh
 
 ## FSRS パラメーターの学習
 
-[オプティマイザー](./optimizer)で学習した FSRS-7 の重みを使用するには、アプリのスケジューラーを作成する際に、34 個の重みを `DefaultScheduler({ version: 'FSRS-7', weights })` に渡します。スケジューラーは JavaScript 上で動作します。Expo SDK 58 および bare React Native 0.88.1 では、オプティマイザーのネイティブエントリポイントが `module` という名前の Node.js 組み込みモジュールをインポートしているため、Metro が iOS 向けにバンドルできません。
+[オプティマイザー](./optimizer)で学習した FSRS-7 の重みを使用するには、アプリのスケジューラーを作成する際に、34 個の重みを `DefaultScheduler({ version: 'FSRS-7', weights })` に渡します。スケジューラーは JavaScript 上で動作し、Metro の設定は不要です。一方、オプティマイザーは異なります。Expo SDK 58 および bare React Native 0.88.1 では、オプティマイザーのネイティブエントリポイントが `module` という名前の Node.js 組み込みモジュールをインポートしているため、Metro が iOS 向けにバンドルできません。
 
 iOS 27.2.1 が動作する iPhone 16 Pro で、Expo Go 58.0.8 を使って Hermes 上で復習サンプルを実行したところ、`typeof WebAssembly` は `"undefined"` を返しました。このデバイスでシングルスレッドの WASI バインディングを実行するために、`react-native-webview` 14.0.1 を使用しました。その iOS WebView は、WebKit 上で JavaScript と WebAssembly を実行します。
 
 シングルスレッドの WASI バインディングは呼び出し元のスレッド上で同期的に計算を行い、重みの Promise を返します。学習中にアプリ側で進捗を表示できるよう、WebView 内の専用の Web Worker で実行してください。コンバーターは学習アイテムと、各アイテムに対応するカード ID を返します。その両方を `instance.exports.computeParameters` に渡し、変換と学習で同じモデルバージョンを使用してください。
 
-テスト用の iPhone では、進捗コールバックがエポックをまたいで処理されたサンプル数をカウントしました。113,937 件のサンプルと 2 エポックで、最終カウントは 227,874 となりました。この実行で得られた 34 個すべての重みは、空の学習セットに対して返される FSRS-7 のデフォルト値とは異なっていました。
+テスト用の iPhone で学習は正常に完了しました。進捗コールバックはエポックをまたいで処理されたサンプル数をカウントしました。113,937 件のサンプルと 2 エポックで、最終カウントは 227,874 となりました。この実行で得られた 34 個すべての重みは、空の学習セットに対して返される FSRS-7 のデフォルト値とは異なっていました。
 
 ### 学習サンプルの実行
 
-ルートコンポーネントとして `App.js` を使用する空の Expo SDK 58 アプリから始めます。npm 11.20.0 でクリーンインストールを行うと、`@open-spaced-repetition/binding-wasm32-wasip1` 0.6.3 は `@emnapi/core` と `@emnapi/runtime` を 2.0.0-beta.3 に解決する一方、そのローダーである `@napi-rs/wasm-runtime` 1.2.6 は両方を 1.11.3 に解決します。この組み合わせでは、`createInstance` が `this.bridge.setLastError is not a function` で失敗します。まず下記の npm overrides を設定してローダー側のこれら 2 つの依存関係を 2.0.0-beta.3 に固定してから、アプリディレクトリ内で WebView とシングルスレッド版バインディングをインストールしてください。
+ルートコンポーネントとして `App.js` を使用する空の Expo SDK 58 アプリから始めます。アプリディレクトリで次のコマンドを実行してください。
 
 ```sh
 npm pkg set 'overrides.@napi-rs/wasm-runtime.@emnapi/core=2.0.0-beta.3' 'overrides.@napi-rs/wasm-runtime.@emnapi/runtime=2.0.0-beta.3'
@@ -122,6 +122,8 @@ npx expo install react-native-webview
 npm install @open-spaced-repetition/binding-wasm32-wasip1@0.6.3
 npm install --save-dev esbuild
 ```
+
+2 つの overrides は、npm でのクリーンインストール時に生じるバージョンの不一致を解消します。`@open-spaced-repetition/binding-wasm32-wasip1` 0.6.3 は `@emnapi/core` と `@emnapi/runtime` の 2.0.0-beta.3 を使用しますが、そのローダーである `@napi-rs/wasm-runtime` 1.2.6 は 1.11.3 をインストールします。overrides がない場合、`createInstance` は `this.bridge.setLastError is not a function` で失敗します。
 
 アプリディレクトリに以下の 3 つのファイルを作成します。Worker は、ミリ秒単位のタイムスタンプ、安定したカード ID、1 から 4 の評価、およびカードごとの初回学習復習を含む合成 CSV を生成します。ご自身の復習ログを使用する場合は、その UTF-8 バイト列を同じコンバーターに渡し、コレクションに合ったタイムゾーンと学習日の切り替え時刻を指定してください。
 

@@ -13,7 +13,7 @@ import { PackageManagerTabs } from '@rspress/core/theme'
 
 <PackageManagerTabs command="install ts-fsrs" />
 
-In an Expo project you can also run `npx expo install ts-fsrs`. No Metro configuration is needed.
+In an Expo project you can also run `npx expo install ts-fsrs`. The scheduler needs no Metro configuration.
 
 ## Create the scheduler
 
@@ -84,7 +84,7 @@ export function ReviewButtons({
 
 ## Store cards
 
-The scheduler does not save anything for you. Cards are plain objects, so you can store them in any storage, such as SQLite or AsyncStorage. If you store them as JSON, the `dueAt` and `lastReviewAt` dates come back as strings, and the scheduler rejects them. Convert them back to `Date` when you load a card:
+The scheduler does not save anything for you. Cards are plain objects, so you can store them in any storage, such as SQLite or AsyncStorage. If you store them as JSON, the `dueAt` and `lastReviewAt` dates are parsed as strings, and the scheduler will reject them. Convert them back to `Date` when you load a card:
 
 ```ts title="scheduler.ts"
 // JSON turns Date fields into strings; turn them back before scheduling.
@@ -100,21 +100,21 @@ export function cardFromJSON(json: string): Card {
 
 ## Temporal
 
-Hermes has no built-in `Temporal`. If you use [`temporalInstantChrono`](./chrono/temporal-instant), install `temporal-polyfill` and import `temporal-polyfill/global` once at the top of your app entry file. The default Date chrono does not need it.
+Hermes has no built-in `Temporal` object. If you use [`temporalInstantChrono`](./chrono/temporal-instant), install `temporal-polyfill` and import `temporal-polyfill/global` once at the top of your app entry file. The default Date chrono does not need it.
 
 ## Training FSRS parameters
 
-To use FSRS-7 weights trained by the [Optimizer](./optimizer), pass the 34 weights to `DefaultScheduler({ version: 'FSRS-7', weights })` when creating the app’s scheduler. The scheduler runs in JavaScript. In Expo SDK 58 and bare React Native 0.88.1, Metro fails to bundle the Optimizer’s native entry point for iOS because it imports the Node.js built-in module named `module`.
+To use FSRS-7 weights trained by the [Optimizer](./optimizer), pass the 34 weights to `DefaultScheduler({ version: 'FSRS-7', weights })` when creating the app’s scheduler. The scheduler runs in JavaScript and needs no Metro configuration. The Optimizer is different: in Expo SDK 58 and bare React Native 0.88.1, Metro fails to bundle the Optimizer’s native entry point for iOS because it imports the Node.js built-in module named `module`.
 
 On an iPhone 16 Pro running iOS 27.2.1, Expo Go 58.0.8 ran the review example in Hermes, where `typeof WebAssembly` returned `"undefined"`. To run the single-threaded WASI binding on that device, we used `react-native-webview` 14.0.1. Its iOS WebView runs JavaScript and WebAssembly in WebKit.
 
 The single-threaded WASI binding computes synchronously on the calling thread and returns a Promise for the weights. Run it in a dedicated Web Worker inside the WebView so the app can display progress during training. The converter returns training items and a matching card ID for each item. Pass both to `instance.exports.computeParameters` and use the same model version for conversion and training.
 
-On the test iPhone, the progress callback counted samples processed across epochs. With 113,937 samples and two epochs, the final count was 227,874. All 34 weights from this run differed from the FSRS-7 defaults returned for an empty training set.
+Training completed successfully on the test iPhone. The progress callback counted samples processed across epochs. With 113,937 samples and two epochs, the final count was 227,874. All 34 weights from this run differed from the FSRS-7 defaults returned for an empty training set.
 
 ### Run the training example
 
-Start with a blank Expo SDK 58 app that uses `App.js` as its root component. In a clean npm 11.20.0 install, `@open-spaced-repetition/binding-wasm32-wasip1` 0.6.3 resolves `@emnapi/core` and `@emnapi/runtime` to 2.0.0-beta.3, while its loader, `@napi-rs/wasm-runtime` 1.2.6, resolves both to 1.11.3. With this combination, `createInstance` fails with `this.bridge.setLastError is not a function`. Set the npm overrides below to pin the loader’s copies of both dependencies to 2.0.0-beta.3, then install the WebView and the single-threaded binding from the app directory.
+Start with a blank Expo SDK 58 app that uses `App.js` as its root component. Run these commands in the app directory:
 
 ```sh
 npm pkg set 'overrides.@napi-rs/wasm-runtime.@emnapi/core=2.0.0-beta.3' 'overrides.@napi-rs/wasm-runtime.@emnapi/runtime=2.0.0-beta.3'
@@ -122,6 +122,8 @@ npx expo install react-native-webview
 npm install @open-spaced-repetition/binding-wasm32-wasip1@0.6.3
 npm install --save-dev esbuild
 ```
+
+The two overrides fix a version mismatch in a clean npm install: `@open-spaced-repetition/binding-wasm32-wasip1` 0.6.3 uses `@emnapi/core` and `@emnapi/runtime` 2.0.0-beta.3, but its loader, `@napi-rs/wasm-runtime` 1.2.6, installs 1.11.3. Without the overrides, `createInstance` fails with `this.bridge.setLastError is not a function`.
 
 Create these three files in the app directory. The worker generates a synthetic CSV with millisecond timestamps, stable card IDs, ratings from 1 to 4, and an initial learning review per card. To use your own review log, pass its UTF-8 bytes to the same converter and choose the timezone and study-day rollover that match your collection.
 

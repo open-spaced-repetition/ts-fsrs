@@ -104,17 +104,17 @@ Hermes 没有内置 `Temporal`。如果你使用 [`temporalInstantChrono`](./chr
 
 ## 训练 FSRS 参数
 
-要使用由[优化器](./optimizer)训练得到的 FSRS-7 权重，请在创建应用调度器时将这 34 个权重传入 `DefaultScheduler({ version: 'FSRS-7', weights })`。调度器运行在 JavaScript 中。在 Expo SDK 58 和 bare React Native 0.88.1 中，由于优化器的原生入口点导入了名为 `module` 的 Node.js 内置模块，Metro 无法为 iOS 打包该入口点。
+要使用由[优化器](./optimizer)训练得到的 FSRS-7 权重，请在创建应用调度器时将这 34 个权重传入 `DefaultScheduler({ version: 'FSRS-7', weights })`。调度器运行在 JavaScript 中，无需配置 Metro。优化器则不同：在 Expo SDK 58 和 bare React Native 0.88.1 中，由于优化器的原生入口点导入了名为 `module` 的 Node.js 内置模块，Metro 无法为 iOS 打包该入口点。
 
 在运行 iOS 27.2.1 的 iPhone 16 Pro 上，Expo Go 58.0.8 在 Hermes 中运行复习示例时，`typeof WebAssembly` 返回了 `"undefined"`。为了在该设备上运行单线程 WASI 绑定，我们使用了 `react-native-webview` 14.0.1。它的 iOS WebView 会在 WebKit 中运行 JavaScript 和 WebAssembly。
 
 单线程 WASI 绑定会在调用线程上同步计算，并返回一个解析为权重的 Promise。请在 WebView 内的专用 Web Worker 中运行它，以便应用在训练期间显示进度。转换器会返回训练条目以及每个条目对应的卡片 ID。请将两者传入 `instance.exports.computeParameters`，并在转换和训练时使用相同的模型版本。
 
-在测试用的 iPhone 上，进度回调统计了跨 epoch 处理的样本数。对于 113,937 个样本和两个 epoch，最终计数为 227,874。本次运行得到的全部 34 个权重均与空训练集返回的 FSRS-7 默认值不同。
+训练已在测试用的 iPhone 上成功完成。进度回调统计了跨 epoch 处理的样本数。对于 113,937 个样本和两个 epoch，最终计数为 227,874。本次运行得到的全部 34 个权重均与空训练集返回的 FSRS-7 默认值不同。
 
 ### 运行训练示例
 
-从一个以 `App.js` 作为根组件的空白 Expo SDK 58 应用开始。使用 npm 11.20.0 执行全新安装时，`@open-spaced-repetition/binding-wasm32-wasip1` 0.6.3 会将 `@emnapi/core` 和 `@emnapi/runtime` 解析为 2.0.0-beta.3，而其加载器 `@napi-rs/wasm-runtime` 1.2.6 会将两者都解析为 1.11.3。在此组合下，`createInstance` 会报错并失败：`this.bridge.setLastError is not a function`。请先设置下方的 npm overrides，将加载器所使用的这两个依赖固定为 2.0.0-beta.3，然后再从应用目录安装 WebView 和单线程绑定。
+从一个以 `App.js` 作为根组件的空白 Expo SDK 58 应用开始。在应用目录中运行以下命令：
 
 ```sh
 npm pkg set 'overrides.@napi-rs/wasm-runtime.@emnapi/core=2.0.0-beta.3' 'overrides.@napi-rs/wasm-runtime.@emnapi/runtime=2.0.0-beta.3'
@@ -122,6 +122,8 @@ npx expo install react-native-webview
 npm install @open-spaced-repetition/binding-wasm32-wasip1@0.6.3
 npm install --save-dev esbuild
 ```
+
+这两项 overrides 用于解决 npm 全新安装时的版本不一致：`@open-spaced-repetition/binding-wasm32-wasip1` 0.6.3 使用 2.0.0-beta.3 版的 `@emnapi/core` 和 `@emnapi/runtime`，而其加载器 `@napi-rs/wasm-runtime` 1.2.6 会安装 1.11.3。如果不设置 overrides，`createInstance` 会报错并失败：`this.bridge.setLastError is not a function`。
 
 在应用目录中创建以下三个文件。Worker 会生成一个包含毫秒级时间戳、稳定卡片 ID、1 到 4 的评分以及每张卡片一条初始学习复习记录的合成 CSV。若要使用你自己的复习日志，请将其 UTF-8 字节传入同一转换器，并选择与你的集合相匹配的时区和学习日切换时间。
 
