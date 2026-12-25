@@ -1,4 +1,4 @@
-/** biome-ignore-all lint/correctness/noUnusedVariables: type-display fixtures read by LanguageService */
+/** biome-ignore-all lint/correctness/noUnusedVariables: type-display fixtures read by the TypeScript API */
 import { describe, expect, it } from 'vitest'
 import { numericChrono } from '@/chrono/presets/numeric/chrono.js'
 import { defineMiddleware } from '@/middleware/index.js'
@@ -302,7 +302,7 @@ describe('defineScheduler type display', () => {
   const expectedSchedulers = {
     baseSm2NumericScheduler: `const baseSm2NumericScheduler: CustomScheduler<"sm2", {
     readonly chrono: number;
-    readonly scheduleStatus: "new" | "learning" | "review";
+    readonly scheduleStatus: "learning" | "new" | "review";
     readonly config: SRSSchema<{
         input: {
             readonly weights: readonly number[];
@@ -314,36 +314,36 @@ describe('defineScheduler type display', () => {
     readonly cardInitInput: SchedulerCardInitSchema<number>;
     readonly card: SRSSchema<{
         input: {
+            readonly state: State;
+            readonly scheduleStatus: "learning" | "new" | "review";
             readonly interval: number;
             readonly easeFactor: number;
             readonly reviewStep: number;
-            readonly state: State;
-            readonly scheduleStatus: "new" | "learning" | "review";
         };
         output: {
+            state: State;
+            scheduleStatus: "learning" | "new" | "review";
             interval: number;
             easeFactor: number;
             reviewStep: number;
-            state: State;
-            scheduleStatus: "new" | "learning" | "review";
         };
     }>;
     readonly revlog: SRSSchema<{
         input: {
+            readonly state: State;
+            readonly scheduleStatus: "learning" | "new" | "review";
+            readonly rating: Grade;
             readonly interval: number;
             readonly easeFactor: number;
             readonly reviewStep: number;
-            readonly state: State;
-            readonly scheduleStatus: "new" | "learning" | "review";
-            readonly rating: Grade;
         };
         output: {
+            state: State;
+            scheduleStatus: "learning" | "new" | "review";
+            rating: Grade;
             interval: number;
             easeFactor: number;
             reviewStep: number;
-            state: State;
-            scheduleStatus: "new" | "learning" | "review";
-            rating: Grade;
         };
     }>;
 }, Model<{
@@ -378,54 +378,54 @@ describe('defineScheduler type display', () => {
 }>>`,
     sm2NumericScheduler: `const sm2NumericScheduler: CustomScheduler<"sm2", {
     readonly chrono: number;
-    readonly scheduleStatus: "new" | "learning" | "review";
+    readonly scheduleStatus: "learning" | "new" | "review";
     readonly config: SRSSchema<{
         input: {
+            readonly clearStatsOnForget?: boolean;
             readonly weights: readonly number[];
-            readonly clearStatsOnForget?: boolean | undefined;
         };
         output: {
-            readonly weights: readonly number[];
             readonly clearStatsOnForget: boolean;
+            readonly weights: readonly number[];
         };
     }>;
     readonly cardInitInput: SchedulerCardInitSchema<number>;
     readonly card: SRSSchema<{
         input: {
+            readonly state: State;
+            readonly scheduleStatus: "learning" | "new" | "review";
+            readonly reps: number;
+            readonly lapses: number;
             readonly interval: number;
             readonly easeFactor: number;
             readonly reviewStep: number;
-            readonly reps: number;
-            readonly lapses: number;
-            readonly state: State;
-            readonly scheduleStatus: "new" | "learning" | "review";
         };
         output: {
+            state: State;
+            scheduleStatus: "learning" | "new" | "review";
+            reps: number;
+            lapses: number;
             interval: number;
             easeFactor: number;
             reviewStep: number;
-            reps: number;
-            lapses: number;
-            state: State;
-            scheduleStatus: "new" | "learning" | "review";
         };
     }>;
     readonly revlog: SRSSchema<{
         input: {
+            readonly state: State;
+            readonly scheduleStatus: "learning" | "new" | "review";
+            readonly rating: Grade;
             readonly interval: number;
             readonly easeFactor: number;
             readonly reviewStep: number;
-            readonly state: State;
-            readonly scheduleStatus: "new" | "learning" | "review";
-            readonly rating: Grade;
         };
         output: {
+            state: State;
+            scheduleStatus: "learning" | "new" | "review";
+            rating: Grade;
             interval: number;
             easeFactor: number;
             reviewStep: number;
-            state: State;
-            scheduleStatus: "new" | "learning" | "review";
-            rating: Grade;
         };
     }>;
 }, Model<{
@@ -460,58 +460,58 @@ describe('defineScheduler type display', () => {
 }>>`,
     sm2NumericSchedulerWithMiddleware: `const sm2NumericSchedulerWithMiddleware: CustomScheduler<"sm2", {
     readonly chrono: number;
-    readonly scheduleStatus: "new" | "learning" | "review";
+    readonly scheduleStatus: "learning" | "new" | "review";
     readonly config: SRSSchema<{
         input: {
+            readonly clearStatsOnForget?: boolean;
             readonly weights: readonly number[];
-            readonly clearStatsOnForget?: boolean | undefined;
         };
         output: {
-            readonly weights: readonly number[];
             readonly clearStatsOnForget: boolean;
+            readonly weights: readonly number[];
         };
     }>;
     readonly cardInitInput: SchedulerCardInitSchema<number>;
     readonly card: SRSSchema<{
         input: {
+            readonly state: State;
+            readonly scheduleStatus: "learning" | "new" | "review";
+            readonly reps: number;
+            readonly lapses: number;
             readonly interval: number;
             readonly easeFactor: number;
             readonly reviewStep: number;
-            readonly reps: number;
-            readonly lapses: number;
             readonly source?: string | undefined;
-            readonly state: State;
-            readonly scheduleStatus: "new" | "learning" | "review";
         };
         output: {
+            state: State;
+            scheduleStatus: "learning" | "new" | "review";
+            reps: number;
+            lapses: number;
             interval: number;
             easeFactor: number;
             reviewStep: number;
-            reps: number;
-            lapses: number;
             source: string;
-            state: State;
-            scheduleStatus: "new" | "learning" | "review";
         };
     }>;
     readonly revlog: SRSSchema<{
         input: {
+            readonly state: State;
+            readonly scheduleStatus: "learning" | "new" | "review";
+            readonly rating: Grade;
             readonly interval: number;
             readonly easeFactor: number;
             readonly reviewStep: number;
             readonly audit?: string | undefined;
-            readonly state: State;
-            readonly scheduleStatus: "new" | "learning" | "review";
-            readonly rating: Grade;
         };
         output: {
+            state: State;
+            scheduleStatus: "learning" | "new" | "review";
+            rating: Grade;
             interval: number;
             easeFactor: number;
             reviewStep: number;
             audit: string;
-            state: State;
-            scheduleStatus: "new" | "learning" | "review";
-            rating: Grade;
         };
     }>;
 }, Model<{
@@ -549,56 +549,56 @@ describe('defineScheduler type display', () => {
   const expectedCores = {
     sm2NumericCoreWithMiddleware: `const sm2NumericCoreWithMiddleware: SchedulerCore<{
     readonly config: {
-        readonly weights: readonly number[];
         readonly clearStatsOnForget: boolean;
+        readonly weights: readonly number[];
     };
     readonly cardInitInput: {
         readonly now?: number | undefined;
     };
     readonly card: {
         readonly input: {
-            readonly source?: string | undefined;
+            readonly state: State;
+            readonly scheduleStatus: "learning" | "new" | "review";
+            readonly reps: number;
+            readonly lapses: number;
             readonly interval: number;
             readonly easeFactor: number;
             readonly reviewStep: number;
-            readonly reps: number;
-            readonly lapses: number;
-            readonly state: State;
-            readonly scheduleStatus: "new" | "learning" | "review";
+            readonly source?: string | undefined;
         };
         readonly output: {
-            source: string;
+            state: State;
+            scheduleStatus: "learning" | "new" | "review";
+            reps: number;
+            lapses: number;
             interval: number;
             easeFactor: number;
             reviewStep: number;
-            reps: number;
-            lapses: number;
-            state: State;
-            scheduleStatus: "new" | "learning" | "review";
+            source: string;
         };
     };
     readonly revlog: {
         readonly input: {
+            readonly state: State;
+            readonly scheduleStatus: "learning" | "new" | "review";
+            readonly rating: Grade;
             readonly interval: number;
             readonly easeFactor: number;
             readonly reviewStep: number;
             readonly audit?: string | undefined;
-            readonly state: State;
-            readonly scheduleStatus: "new" | "learning" | "review";
-            readonly rating: Grade;
         };
         readonly output: {
+            state: State;
+            scheduleStatus: "learning" | "new" | "review";
+            rating: Grade;
             interval: number;
             easeFactor: number;
             reviewStep: number;
             audit: string;
-            state: State;
-            scheduleStatus: "new" | "learning" | "review";
-            rating: Grade;
         };
     };
     readonly chrono: number;
-    readonly scheduleStatus: "new" | "learning" | "review";
+    readonly scheduleStatus: "learning" | "new" | "review";
 }, ModelCore<{
     readonly config: {
         readonly weights: readonly number[];
@@ -612,52 +612,52 @@ describe('defineScheduler type display', () => {
 }>, ChronoCore<number>>`,
     sm2NumericCore: `const sm2NumericCore: SchedulerCore<{
     readonly config: {
-        readonly weights: readonly number[];
         readonly clearStatsOnForget: boolean;
+        readonly weights: readonly number[];
     };
     readonly cardInitInput: {
         readonly now?: number | undefined;
     };
     readonly card: {
         readonly input: {
+            readonly state: State;
+            readonly scheduleStatus: "learning" | "new" | "review";
+            readonly reps: number;
+            readonly lapses: number;
             readonly interval: number;
             readonly easeFactor: number;
             readonly reviewStep: number;
-            readonly reps: number;
-            readonly lapses: number;
-            readonly state: State;
-            readonly scheduleStatus: "new" | "learning" | "review";
         };
         readonly output: {
+            state: State;
+            scheduleStatus: "learning" | "new" | "review";
+            reps: number;
+            lapses: number;
             interval: number;
             easeFactor: number;
             reviewStep: number;
-            reps: number;
-            lapses: number;
-            state: State;
-            scheduleStatus: "new" | "learning" | "review";
         };
     };
     readonly revlog: {
         readonly input: {
+            readonly state: State;
+            readonly scheduleStatus: "learning" | "new" | "review";
+            readonly rating: Grade;
             readonly interval: number;
             readonly easeFactor: number;
             readonly reviewStep: number;
-            readonly state: State;
-            readonly scheduleStatus: "new" | "learning" | "review";
-            readonly rating: Grade;
         };
         readonly output: {
+            state: State;
+            scheduleStatus: "learning" | "new" | "review";
+            rating: Grade;
             interval: number;
             easeFactor: number;
             reviewStep: number;
-            state: State;
-            scheduleStatus: "new" | "learning" | "review";
-            rating: Grade;
         };
     };
     readonly chrono: number;
-    readonly scheduleStatus: "new" | "learning" | "review";
+    readonly scheduleStatus: "learning" | "new" | "review";
 }, ModelCore<{
     readonly config: {
         readonly weights: readonly number[];
@@ -691,9 +691,9 @@ describe('defineScheduler type display', () => {
 }, 0 | 1 | 2 | 3 | 4 | 5>`,
     previewCollectionForDisplay: `const previewCollectionForDisplay: PreviewResult<{
     card: {
-        reps: number;
         stability: number;
         difficulty: number;
+        reps: number;
         dueAt: Date;
         learningStep: number;
     };
@@ -704,31 +704,31 @@ describe('defineScheduler type display', () => {
 }>`,
     mappedPreview: `const mappedPreview: {
     card: {
-        source: string;
+        state: State;
+        scheduleStatus: "learning" | "new" | "review";
+        reps: number;
+        lapses: number;
         interval: number;
         easeFactor: number;
         reviewStep: number;
-        reps: number;
-        lapses: number;
-        state: State;
-        scheduleStatus: "new" | "learning" | "review";
+        source: string;
     };
     revlog: {
+        state: State;
+        scheduleStatus: "learning" | "new" | "review";
+        rating: Grade;
         interval: number;
         easeFactor: number;
         reviewStep: number;
         audit: string;
-        state: State;
-        scheduleStatus: "new" | "learning" | "review";
-        rating: Grade;
     };
     readonly grade: Grade;
 }[]`,
     inferredSchedulerPreview: `const inferredSchedulerPreview: {
     card: {
-        reps: number;
         stability: number;
         difficulty: number;
+        reps: number;
         dueAt: Date;
         learningStep: number;
     };
@@ -742,44 +742,44 @@ describe('defineScheduler type display', () => {
 
   const expectedDefaultValues = {
     customNewCardForDisplay: `const customNewCardForDisplay: {
-    reps: number;
     stability: number;
     difficulty: number;
+    reps: number;
     dueAt: Date;
     learningStep: number;
 }`,
     forgottenCardForDisplay: `const forgottenCardForDisplay: {
-    reps: number;
     stability: number;
     difficulty: number;
+    reps: number;
     dueAt: Date;
     learningStep: number;
 }`,
     rolledBackCardForDisplay: `const rolledBackCardForDisplay: {
-    reps: number;
     stability: number;
     difficulty: number;
+    reps: number;
     dueAt: Date;
     learningStep: number;
 }`,
     defaultValueCardForDisplay: `const defaultValueCardForDisplay: {
-    reps: number;
+    state: State;
+    scheduleStatus: "learning" | "new" | "review";
     stability: number;
     difficulty: number;
+    reps: number;
     dueAt: Date;
     learningStep: number;
-    state: State;
-    scheduleStatus: "new" | "learning" | "review";
 }`,
     defaultNewCard: `const defaultNewCard: {
-    source: string;
+    state: State;
+    scheduleStatus: "learning" | "new" | "review";
+    reps: number;
+    lapses: number;
     interval: number;
     easeFactor: number;
     reviewStep: number;
-    reps: number;
-    lapses: number;
-    state: State;
-    scheduleStatus: "new" | "learning" | "review";
+    source: string;
 }`,
   }
 
@@ -787,34 +787,34 @@ describe('defineScheduler type display', () => {
     sm2NumericNewCard: `const sm2NumericNewCard: (options?: {
     readonly now?: number | undefined;
 } | undefined) => {
-    source: string;
+    state: State;
+    scheduleStatus: "learning" | "new" | "review";
+    reps: number;
+    lapses: number;
     interval: number;
     easeFactor: number;
     reviewStep: number;
-    reps: number;
-    lapses: number;
-    state: State;
-    scheduleStatus: "new" | "learning" | "review";
+    source: string;
 }`,
     sourceChainedNewCard: `const sourceChainedNewCard: (options?: {
-    readonly source?: string | undefined;
     readonly now?: number | undefined;
+    readonly source?: string;
 } | undefined) => {
-    source: string;
+    state: State;
+    scheduleStatus: "learning" | "new" | "review";
+    reps: number;
+    lapses: number;
     interval: number;
     easeFactor: number;
     reviewStep: number;
-    reps: number;
-    lapses: number;
-    state: State;
-    scheduleStatus: "new" | "learning" | "review";
+    source: string;
 }`,
   }
 
   const expectedSuspend = {
     sm2WithSuspend: `const sm2WithSuspend: CustomScheduler<"sm2", {
     readonly chrono: number;
-    readonly scheduleStatus: "new" | "learning" | "review" | "suspend";
+    readonly scheduleStatus: "learning" | "new" | "review" | "suspend";
     readonly config: SRSSchema<{
         input: {
             readonly weights: readonly number[];
@@ -826,36 +826,36 @@ describe('defineScheduler type display', () => {
     readonly cardInitInput: SchedulerCardInitSchema<number>;
     readonly card: SRSSchema<{
         input: {
+            readonly state: State;
+            readonly scheduleStatus: "learning" | "new" | "review" | "suspend";
             readonly interval: number;
             readonly easeFactor: number;
             readonly reviewStep: number;
-            readonly state: State;
-            readonly scheduleStatus: "new" | "learning" | "review" | "suspend";
         };
         output: {
+            state: State;
+            scheduleStatus: "learning" | "new" | "review" | "suspend";
             interval: number;
             easeFactor: number;
             reviewStep: number;
-            state: State;
-            scheduleStatus: "new" | "learning" | "review" | "suspend";
         };
     }>;
     readonly revlog: SRSSchema<{
         input: {
+            readonly state: State;
+            readonly scheduleStatus: "learning" | "new" | "review" | "suspend";
+            readonly rating: Grade;
             readonly interval: number;
             readonly easeFactor: number;
             readonly reviewStep: number;
-            readonly state: State;
-            readonly scheduleStatus: "new" | "learning" | "review" | "suspend";
-            readonly rating: Grade;
         };
         output: {
+            state: State;
+            scheduleStatus: "learning" | "new" | "review" | "suspend";
+            rating: Grade;
             interval: number;
             easeFactor: number;
             reviewStep: number;
-            state: State;
-            scheduleStatus: "new" | "learning" | "review" | "suspend";
-            rating: Grade;
         };
     }>;
 }, Model<{
@@ -897,40 +897,40 @@ describe('defineScheduler type display', () => {
     };
     readonly card: {
         readonly input: {
+            readonly state: State;
+            readonly scheduleStatus: "learning" | "new" | "review" | "suspend";
             readonly interval: number;
             readonly easeFactor: number;
             readonly reviewStep: number;
-            readonly state: State;
-            readonly scheduleStatus: "new" | "learning" | "review" | "suspend";
         };
         readonly output: {
+            state: State;
+            scheduleStatus: "learning" | "new" | "review" | "suspend";
             interval: number;
             easeFactor: number;
             reviewStep: number;
-            state: State;
-            scheduleStatus: "new" | "learning" | "review" | "suspend";
         };
     };
     readonly revlog: {
         readonly input: {
+            readonly state: State;
+            readonly scheduleStatus: "learning" | "new" | "review" | "suspend";
+            readonly rating: Grade;
             readonly interval: number;
             readonly easeFactor: number;
             readonly reviewStep: number;
-            readonly state: State;
-            readonly scheduleStatus: "new" | "learning" | "review" | "suspend";
-            readonly rating: Grade;
         };
         readonly output: {
+            state: State;
+            scheduleStatus: "learning" | "new" | "review" | "suspend";
+            rating: Grade;
             interval: number;
             easeFactor: number;
             reviewStep: number;
-            state: State;
-            scheduleStatus: "new" | "learning" | "review" | "suspend";
-            rating: Grade;
         };
     };
     readonly chrono: number;
-    readonly scheduleStatus: "new" | "learning" | "review" | "suspend";
+    readonly scheduleStatus: "learning" | "new" | "review" | "suspend";
 }, ModelCore<{
     readonly config: {
         readonly weights: readonly number[];
@@ -963,12 +963,12 @@ describe('defineScheduler type display', () => {
 
   const expectedConfigs = {
     SM2NumericSchedulerConfigInput: `type SM2NumericSchedulerConfigInput = {
+    readonly clearStatsOnForget?: boolean;
     readonly weights: readonly number[];
-    readonly clearStatsOnForget?: boolean | undefined;
 }`,
     SM2NumericSchedulerConfigOutput: `type SM2NumericSchedulerConfigOutput = {
-    readonly weights: readonly number[];
     readonly clearStatsOnForget: boolean;
+    readonly weights: readonly number[];
 }`,
   }
 

@@ -1,4 +1,4 @@
-/** biome-ignore-all lint/correctness/noUnusedVariables: type-display fixtures read by LanguageService */
+/** biome-ignore-all lint/correctness/noUnusedVariables: type-display fixtures read by the TypeScript API */
 import { describe, expect, it } from 'vitest'
 import { fractionalDaysConfigSchema } from '@/schema/fractional-days.js'
 import { dateChrono } from './presets/date/chrono.js'
@@ -32,10 +32,6 @@ describe('defineChrono type display', () => {
     readonly fields: {};
 }>`,
     chronoDate: `const chronoDate: Chrono<{
-    readonly time: SRSSchema<{
-        input: Date;
-        output: Date;
-    }>;
     readonly config: SRSSchema<{
         input: {
             readonly fractionalDays?: boolean | undefined;
@@ -44,11 +40,15 @@ describe('defineChrono type display', () => {
             readonly fractionalDays: boolean;
         };
     }>;
+    readonly time: SRSSchema<{
+        input: Date;
+        output: Date;
+    }>;
     readonly fields: {
         readonly card: SRSSchema<{
             input: {
                 dueAt: Date;
-                lastReviewAt?: (Date | null) | undefined;
+                lastReviewAt?: Date | null;
             };
             output: {
                 dueAt: Date;
@@ -58,7 +58,7 @@ describe('defineChrono type display', () => {
         readonly revlog: SRSSchema<{
             input: {
                 dueAt: Date;
-                lastReviewAt?: (Date | null) | undefined;
+                lastReviewAt?: Date | null;
                 reviewTime: Date;
             };
             output: {
@@ -70,10 +70,6 @@ describe('defineChrono type display', () => {
     };
 }>`,
     chronoTemporalInstant: `const chronoTemporalInstant: Chrono<{
-    readonly time: SRSSchema<{
-        input: Temporal.Instant;
-        output: Temporal.Instant;
-    }>;
     readonly config: SRSSchema<{
         input: {
             readonly timezone?: string | undefined;
@@ -84,11 +80,15 @@ describe('defineChrono type display', () => {
             readonly fractionalDays: boolean;
         };
     }>;
+    readonly time: SRSSchema<{
+        input: Temporal.Instant;
+        output: Temporal.Instant;
+    }>;
     readonly fields: {
         readonly card: SRSSchema<{
             input: {
                 dueAt: Temporal.Instant;
-                lastReviewAt?: (Temporal.Instant | null) | undefined;
+                lastReviewAt?: Temporal.Instant | null;
             };
             output: {
                 dueAt: Temporal.Instant;
@@ -98,7 +98,7 @@ describe('defineChrono type display', () => {
         readonly revlog: SRSSchema<{
             input: {
                 dueAt: Temporal.Instant;
-                lastReviewAt?: (Temporal.Instant | null) | undefined;
+                lastReviewAt?: Temporal.Instant | null;
                 reviewTime: Temporal.Instant;
             };
             output: {

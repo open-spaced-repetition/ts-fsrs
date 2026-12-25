@@ -133,7 +133,7 @@
   "devDependencies": {
     "temporal-polyfill": "^1.0.9",
     "tsdown": "0.23.8",
-    "typescript": "^6.0.3"
+    "typescript": "^7.1.2"
   },
   "author": "ishiko",
   "license": "BSD-3-Clause",
