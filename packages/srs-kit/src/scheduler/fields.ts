@@ -38,3 +38,9 @@ export type PreviewItem<Card, Revlog, G extends number = Grade> = FlattenObject<
 
 export interface PreviewResult<Env extends { card: object; revlog: object }>
   extends LazyIterable<PreviewItem<Env['card'], Env['revlog']>> {}
+
+/** Preview whose grades differ from the default `Grade`. */
+export interface GradedPreviewResult<
+  Env extends { card: object; revlog: object },
+  G extends number,
+> extends LazyIterable<PreviewItem<Env['card'], Env['revlog'], G>> {}

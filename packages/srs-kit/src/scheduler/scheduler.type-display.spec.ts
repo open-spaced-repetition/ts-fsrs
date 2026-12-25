@@ -12,13 +12,12 @@ import type { Grade } from '@/primitives/rating.js'
 import type { Mutable, SRSSchema } from '@/schema/index.js'
 import { defineStringFieldOutputSchema } from '@/schema/string-field.test.js'
 import { defineScheduler } from './define-scheduler.js'
-import type { ScheduleResult } from './fields.js'
+import type { PreviewResult, ScheduleResult } from './fields.js'
 import type {
   SchedulerConfigInputOf,
   SchedulerConfigOutputOf,
 } from './infer.js'
 import type {
-  PreviewResult,
   SchedulerCore,
   SchedulerDefaultValue,
   SchedulerNewCardFn,
@@ -673,7 +672,7 @@ describe('defineScheduler type display', () => {
   }
 
   const expectedPreviews = {
-    sixGradePreview: `const sixGradePreview: PreviewResult<{
+    sixGradePreview: `const sixGradePreview: GradedPreviewResult<{
     card: {
         interval: number;
         easeFactor: number;
