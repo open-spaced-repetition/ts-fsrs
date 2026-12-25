@@ -1043,6 +1043,9 @@ describe('defineScheduler', () => {
       | { kind: 'a'; a: number; state: State; scheduleStatus: 'new' }
       | { kind: 'b'; b: string; state: State; scheduleStatus: 'new' }
     >()
+    expectTypeOf<
+      ReturnType<SchedulerNewCardFn<SchedulerCoreEnv<UnionEnv>>>
+    >().toEqualTypeOf<SchedulerCardOf<Extended>>()
     expectTypeOf<SchedulerCardInputOf<Extended>>().toEqualTypeOf<
       | {
           readonly kind: 'a'
