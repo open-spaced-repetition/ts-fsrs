@@ -3,6 +3,7 @@ import {
   dateChrono,
   defineScheduler,
   type Grade,
+  type GradedPreviewResult,
   type PreviewResult,
   type SchedulerCreate,
   type SchedulerEnvFor,
@@ -68,6 +69,19 @@ describe('public scheduler types', () => {
       >['create']
     >()
     expectTypeOf(definition.create).toEqualTypeOf<PublicSchedulerCreate>()
+  })
+
+  it('names previews of a grade subset', () => {
+    const definition = defineScheduler({
+      model: FSRS6Model,
+      chrono: dateChrono,
+      preview: { grades: [1, 3] },
+    })
+    type Core = ReturnType<typeof definition.create>
+
+    expectTypeOf<ReturnType<Core['preview']>>().toEqualTypeOf<
+      GradedPreviewResult<ReturnType<Core['review']>, 1 | 3>
+    >()
   })
 
   it('flattens previews from a full middleware stack', () => {

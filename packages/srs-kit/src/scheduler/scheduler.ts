@@ -19,25 +19,25 @@ import type {
   SRSSchema,
 } from '@/schema/index.js'
 import type {
-  PreviewResult as DefaultPreviewResult,
+  GradedPreviewResult,
+  PreviewResult,
   ScheduleResult,
   SchedulerCoreFields,
   SchedulerRevlogCoreFields,
 } from './fields.js'
 import type { ExtendSchedulerEnv } from './infer.js'
-import type { PreviewResult as GradedPreviewResult } from './preview-result.js'
 import type { SchedulerRatings } from './ratings.js'
 
 // ==========
 // Schedule Result
 // ==========
 
-export type PreviewResult<
+type PreviewResultFor<
   Env extends { card: object; revlog: object },
-  G extends number = Grade,
+  G extends number,
 > =
   IsSameType<G, Grade> extends true
-    ? DefaultPreviewResult<Env>
+    ? PreviewResult<Env>
     : GradedPreviewResult<Env, G>
 
 // ==========
@@ -217,7 +217,7 @@ export interface SchedulerCore<
   readonly preview: (input: {
     readonly card: Env['card']['input']
     readonly now?: Env['chrono']
-  }) => PreviewResult<
+  }) => PreviewResultFor<
     ScheduleResult<Env['card']['output'], Env['revlog']['output']>,
     SchedulerEnvPreviewGrade<Env>
   >
