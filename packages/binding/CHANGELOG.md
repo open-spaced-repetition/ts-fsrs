@@ -1,5 +1,15 @@
 # @open-spaced-repetition/binding
 
+## 0.7.0
+
+### Minor Changes
+
+- [#639](https://github.com/open-spaced-repetition/ts-fsrs/pull/639) [`5f5ede3`](https://github.com/open-spaced-repetition/ts-fsrs/commit/5f5ede34001129897a36d932a3820e776fac9eb3) Thanks [@ishiko732](https://github.com/ishiko732)! - chore: remove the deprecated `wasm32-wasip1-threads` target (`@open-spaced-repetition/binding-wasm32-wasi`) and the `./dynamic`, `./dynamic-wasi` and `./emnapi` entries; use `@open-spaced-repetition/binding-wasm32-wasip1` instead.
+
+### Patch Changes
+
+- [#639](https://github.com/open-spaced-repetition/ts-fsrs/pull/639) [`5f5ede3`](https://github.com/open-spaced-repetition/ts-fsrs/commit/5f5ede34001129897a36d932a3820e776fac9eb3) Thanks [@ishiko732](https://github.com/ishiko732)! - fix: bump `@napi-rs/wasm-runtime` to 1.2.7 so npm installs a single `@emnapi/core`, fixing `this.bridge.setLastError is not a function` when loading `@open-spaced-repetition/binding-wasm32-wasip1`.
+
 ## 0.6.3
 
 ### Patch Changes
