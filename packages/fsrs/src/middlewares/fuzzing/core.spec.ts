@@ -96,6 +96,28 @@ describe('fuzzing core', () => {
     expect(interval).toBeLessThanOrEqual(range.maxInterval)
   })
 
+  it('sizes the fuzz range from the capped interval', () => {
+    for (const interval of [365, 737, 10_000]) {
+      expect(getFuzzRange(interval, 98, 365)).toEqual({
+        minInterval: 345,
+        maxInterval: 365,
+      })
+    }
+  })
+
+  it.each([undefined, false, true])(
+    'caps an unfuzzed interval at maximumInterval with fractionalDays=%s',
+    (fractionalDays) => {
+      const disabled = {
+        enableFuzz: false,
+        maximumInterval: 365,
+        fractionalDays,
+      }
+
+      expect(withFuzzing(737.4, 98, disabled)).toBe(365)
+    }
+  )
+
   it('keeps the elapsed-days lower bound only when needed', () => {
     const range = getFuzzRange(5, 5, 100)
 
