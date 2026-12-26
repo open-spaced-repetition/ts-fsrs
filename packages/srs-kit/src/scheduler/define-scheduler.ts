@@ -1,9 +1,11 @@
 import type { AnyChrono } from '@/chrono/chrono.js'
 import type { AnyMiddleware } from '@/middleware/index.js'
+import { schedulerIntervalMiddleware } from '@/middleware/interval/middleware.js'
 import type { AnyModel, Model } from '@/model/model.js'
 import type { Grade } from '@/primitives/rating.js'
 import { defaultRatingScale } from '@/primitives/rating-scale.js'
 import type { IsAny, Prettify } from '@/schema/index.js'
+import { SRSOperationError } from '@/schema/index.js'
 import { BaseScheduler } from './base.js'
 import { createSchedulerDefaultValue } from './default-value.js'
 import type { SchedulerEnvFor, SchedulerNameOf } from './infer.js'
@@ -58,15 +60,23 @@ type MiddlewareNode = {
 
 const emptyMiddlewares: readonly AnyMiddleware[] = []
 
+/** Lists the registered middleware in order, then `innermost` when given. */
 function flattenMiddlewares(
-  node: MiddlewareNode | undefined
+  node: MiddlewareNode | undefined,
+  innermost?: AnyMiddleware
 ): readonly AnyMiddleware[] {
-  if (!node) {
+  if (!node && !innermost) {
     return emptyMiddlewares
   }
 
-  const middlewares = new Array<AnyMiddleware>(node.length)
-  let index = node.length
+  const registeredCount = node?.length ?? 0
+  const middlewares = new Array<AnyMiddleware>(
+    innermost ? registeredCount + 1 : registeredCount
+  )
+  if (innermost) {
+    middlewares[registeredCount] = innermost
+  }
+  let index = registeredCount
   for (
     let current: MiddlewareNode | undefined = node;
     current;
@@ -76,6 +86,29 @@ function flattenMiddlewares(
   }
 
   return middlewares
+}
+
+/**
+ * Builds a definition's middleware list for its chronology's time basis: an
+ * innermost interval solver, or none of the interval policies.
+ */
+function assembleMiddlewares(
+  chrono: AnyChrono,
+  node: MiddlewareNode | undefined
+): readonly AnyMiddleware[] {
+  if (chrono.timeBasis !== 'reviewed') {
+    return flattenMiddlewares(node, schedulerIntervalMiddleware)
+  }
+
+  const registered = flattenMiddlewares(node)
+  for (const middleware of registered) {
+    if (middleware.requiresInterval || middleware.handlers?.nextInterval) {
+      throw new SRSOperationError(
+        `Middleware ${String(middleware.name)} needs a scheduled interval, which a chrono with a reviewed time basis does not solve`
+      )
+    }
+  }
+  return registered
 }
 
 // ============
@@ -112,7 +145,7 @@ export function defineScheduler<
     let initialized = false
 
     const getMiddlewares = () => {
-      middlewares ??= flattenMiddlewares(node)
+      middlewares ??= assembleMiddlewares(chrono, node)
       return middlewares
     }
 

@@ -50,3 +50,12 @@ export class SRSSchemaError extends Error {
     Error?.captureStackTrace?.(this, SRSSchemaError)
   }
 }
+
+/** Thrown when an API is used in a way it does not support. */
+export class SRSOperationError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'SRSOperationError'
+    Error?.captureStackTrace?.(this, SRSOperationError)
+  }
+}

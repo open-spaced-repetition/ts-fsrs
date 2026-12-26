@@ -13,6 +13,7 @@ import type {
   ChronoCreate,
   ChronoDefaultValue,
   ChronoNormalizedTime,
+  ChronoTimeBasis,
   ChronoTimeNormalizerInput,
 } from './chrono.js'
 
@@ -123,6 +124,7 @@ type ChronoDefinitionField<
   : undefined
 
 type ChronoDefinition<Schema extends ChronoDefinitionSchema> = {
+  readonly timeBasis?: ChronoTimeBasis
   readonly schema: Schema
   readonly defaultValue?: ChronoDefaultValue<ChronoDefinitionEnv<Schema>>
   readonly normalize: ChronoTimeNormalizerDefinition<
@@ -137,6 +139,7 @@ export function defineChrono<const Schema extends ChronoDefinitionSchema>(
   definition: ChronoDefinition<Schema>
 ): Chrono<ChronoDefinitionEnv<Schema>> {
   return {
+    timeBasis: definition.timeBasis,
     schema: {
       time: definition.schema.time,
       ...(definition.schema.config ? { config: definition.schema.config } : {}),
