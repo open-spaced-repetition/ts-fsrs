@@ -1,5 +1,6 @@
+import type { AnyChrono } from '@/chrono/chrono.js'
 import { numericChrono } from '@/chrono/presets/numeric/chrono.js'
-import { defineMiddleware } from '@/middleware/index.js'
+import { type AnyMiddleware, defineMiddleware } from '@/middleware/index.js'
 import { SM2_DEFAULT_WEIGHTS, SM2Model } from '@/model/sm2.test.js'
 import { defineSchema, isObject } from '@/schema/index.js'
 import {
@@ -7,6 +8,7 @@ import {
   defineStringFieldSchema,
 } from '@/schema/string-field.test.js'
 import { defineScheduler } from './define-scheduler.js'
+import type { BlankSchedulerEnv, CustomScheduler } from './scheduler.js'
 
 export const createSM2NumericScheduler = () =>
   defineScheduler({
@@ -95,3 +97,35 @@ export const statusMiddleware = defineMiddleware({
   name: statusMiddlewareName,
   scheduleStatus: ['suspend', 'buried'],
 })
+
+// Generic callers without return types, read by the declaration test.
+export const coreOfEnv = <Env extends BlankSchedulerEnv>(
+  scheduler: CustomScheduler<string, Env>
+) => scheduler.create(null as never)
+
+export function cardsOfChrono<C extends AnyChrono>(chrono: C) {
+  const scheduler = defineScheduler({ model: SM2Model, chrono })
+  const core = scheduler.create(null as never)
+  const deckMiddleware = defineMiddleware({
+    name: 'deckMiddleware',
+    schema: {
+      cardInitInput: defineSchema<{ readonly deck: string }>(null as never),
+    },
+  })
+  return {
+    newCard: core.newCard(null as never),
+    requiredInputCard: scheduler
+      .use(deckMiddleware)
+      .create(null as never)
+      .newCard(null as never),
+    defaultCard: scheduler.defaultValue.newCard(null as never, null as never),
+    forgotten: core.forget(null as never),
+    rolledBack: core.rollback(null as never),
+  }
+}
+
+export const cardOfMiddleware = <MW extends AnyMiddleware>(middleware: MW) =>
+  createSM2NumericScheduler()
+    .use(middleware)
+    .create(null as never)
+    .newCard(null as never)

@@ -1,4 +1,6 @@
 /** biome-ignore-all lint/correctness/noUnusedVariables: type-display fixtures read by LanguageService */
+import path from 'node:path'
+import ts from 'typescript'
 import { describe, expect, it } from 'vitest'
 import { numericChrono } from '@/chrono/presets/numeric/chrono.js'
 import { defineMiddleware } from '@/middleware/index.js'
@@ -1018,5 +1020,23 @@ describe('defineScheduler type display', () => {
     for (const [marker, expected] of Object.entries(expectedConfigs)) {
       expect(quickInfoAt(service, SELF, marker)).toBe(expected)
     }
+  })
+
+  it('emits valid declarations for generic callers', () => {
+    const source = path.resolve('src/scheduler/scheduler.test.ts')
+    const declaration = source.replace(/\.ts$/, '.d.ts')
+    const { text } = service.getEmitOutput(source, true).outputFiles[0]
+    const options = service.getProgram()!.getCompilerOptions()
+    const host = ts.createCompilerHost(options)
+    const { readFile } = host
+    host.readFile = (file) => (file === declaration ? text : readFile(file))
+    const program = ts.createProgram([declaration], options, host)
+    const errors = program.getSemanticDiagnostics(
+      program.getSourceFile(declaration)
+    )
+
+    expect(errors.map(({ messageText }) => messageText)).toEqual([])
+    // The type arguments of import("...").X<...> are not checked.
+    expect(text).not.toMatch(/\b(Left|Right)\b/)
   })
 }, 60_000)

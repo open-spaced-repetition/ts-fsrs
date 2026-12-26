@@ -124,7 +124,9 @@ type SchedulerCoreCardInitInput<Env extends BlankSchedulerCoreEnv> =
 export type SchedulerNewCardOptions<Env extends BlankSchedulerCoreEnv> =
   FlattenObject<SchedulerCoreCardInitInput<Env>>
 
-// Keep the mapped option and return types inline so QuickInfo expands them.
+// Keep the mapped option types inline so QuickInfo expands them. Cards use
+// FlattenObject: an inline `{ [K in keyof X]: X[K] }` prints X twice in
+// declarations of generic callers, and the two copies do not match (TS2536).
 export type SchedulerNewCardFn<Env extends BlankSchedulerCoreEnv> =
   SchedulerCoreCardInitInput<Env> extends infer Input
     ? EmptyPart extends SchedulerNewCardOptions<Env>
@@ -132,16 +134,12 @@ export type SchedulerNewCardFn<Env extends BlankSchedulerCoreEnv> =
           options?: Input extends unknown
             ? { [Key in keyof Input]: Input[Key] }
             : never
-        ) => {
-          [Key in keyof Env['card']['output']]: Env['card']['output'][Key]
-        }
+        ) => FlattenObject<Env['card']['output']>
       : (
           options: Input extends unknown
             ? { [Key in keyof Input]: Input[Key] }
             : never
-        ) => {
-          [Key in keyof Env['card']['output']]: Env['card']['output'][Key]
-        }
+        ) => FlattenObject<Env['card']['output']>
     : never
 
 export interface ForwardItem<Time, G extends number = Grade> {
@@ -194,9 +192,7 @@ export interface SchedulerCore<
   readonly forget: (input: {
     readonly card: Env['card']['input']
     readonly now?: Env['chrono']
-  }) => {
-    [Key in keyof Env['card']['output']]: Env['card']['output'][Key]
-  }
+  }) => FlattenObject<Env['card']['output']>
   /**
    * Resolves the interval policy from an already computed post-rating state.
    * Runs nextInterval handlers only; does not advance the card or chronology.
@@ -224,9 +220,7 @@ export interface SchedulerCore<
   readonly rollback: (input: {
     readonly card: Env['card']['output']
     readonly revlog: Env['revlog']['output']
-  }) => {
-    [Key in keyof Env['card']['output']]: Env['card']['output'][Key]
-  }
+  }) => FlattenObject<Env['card']['output']>
 }
 
 export type AnySchedulerCore = SchedulerCore<any>
@@ -346,9 +340,7 @@ export interface SchedulerDefaultValue<Env extends BlankSchedulerEnv> {
   readonly newCard: (
     ctx: SchedulerDefaultValueContext<Env>,
     time: Env['chrono']
-  ) => {
-    [Key in keyof SchedulerCoreEnv<Env>['card']['output']]: SchedulerCoreEnv<Env>['card']['output'][Key]
-  }
+  ) => FlattenObject<SchedulerCoreEnv<Env>['card']['output']>
 }
 
 export type SchedulerCreate<
@@ -359,7 +351,9 @@ export type SchedulerCreate<
   readonly config: SchemaInput<Env['config']>
 }) => Env extends BlankSchedulerEnv
   ? SchedulerCore<
-      FlattenObject<SchedulerCoreEnv<Env> & CarrySchedulerRatingsEnv<Env>>,
+      // Not FlattenObject: it loses its name in declarations of generic
+      // callers, and the expanded type fails the Env constraint (TS2344).
+      Prettify<SchedulerCoreEnv<Env> & CarrySchedulerRatingsEnv<Env>>,
       ReturnType<M['create']>,
       ReturnType<C['create']>
     >

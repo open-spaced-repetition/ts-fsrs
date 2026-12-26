@@ -101,29 +101,31 @@ export type AssignFields<
   Modifier extends 'readonly' | 'mutable' | 'preserve',
 > = Left extends any
   ? Right extends any
-    ? AssignFieldsOf<Left, Right, Modifier, Assign<Left, Right>>
+    ? AssignFieldsOf<Left, Right, Modifier>
     : never
   : never
 
+// Take the keys from `Assign<Left, Right>` directly. With `keyof` of a type
+// parameter instead, declarations of generic callers print this template with
+// `Left` and `Right` unresolved (TS2304).
 type AssignFieldsOf<
   Left,
   Right,
   Modifier extends 'readonly' | 'mutable' | 'preserve',
-  Fields,
 > = Modifier extends 'readonly'
   ? {
-      readonly [Key in keyof Fields]: Key extends keyof Right
+      readonly [Key in keyof Assign<Left, Right>]: Key extends keyof Right
         ? Right[Key]
         : Left[Key & keyof Left]
     }
   : Modifier extends 'mutable'
     ? {
-        -readonly [Key in keyof Fields]: Key extends keyof Right
+        -readonly [Key in keyof Assign<Left, Right>]: Key extends keyof Right
           ? Right[Key]
           : Left[Key & keyof Left]
       }
     : {
-        [Key in keyof Fields]: Key extends keyof Right
+        [Key in keyof Assign<Left, Right>]: Key extends keyof Right
           ? Right[Key]
           : Left[Key & keyof Left]
       }
