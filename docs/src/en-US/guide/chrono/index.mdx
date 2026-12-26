@@ -5,6 +5,7 @@ description: Choose a time representation for ts-fsrs, understand time normaliza
 
 import RunCode from '../../../components/RunCode'
 import chronoCode from '@/snippets/run-code/chrono.ts?raw'
+import reviewedCode from '@/snippets/run-code/chrono-reviewed.ts?raw'
 
 # Chrono overview
 
@@ -59,3 +60,25 @@ For fractional elapsed days, the built-in `dateChrono.create({ config: { fractio
 The two-hour gap yields `1` with the UTC-date preset and `0.08333333333333333` with the custom Chrono. Calling `add(from, 0.5)` adds twelve hours, giving January 2 at 11:00 UTC.
 
 This custom Chrono measures fixed durations; it does not account for local calendar days or daylight saving. Choose the Temporal preset when those calendar rules are needed. See [Architecture](../architecture) for choosing the model and scheduling policies.
+
+## Define a Chrono that solves no interval
+
+Give a Chrono `timeBasis: 'reviewed'` when your application chooses what to review from current retrievability instead of a stored due time. With the default, `'scheduled'`, the times a Chrono writes are planned times: a review solves the next interval and stores when the card is due. With `'reviewed'` they are actual review times: a review solves no interval and never calls `add`, so the card needs no `dueAt`.
+
+ts-fsrs ships no preset for this. The example defines one that reuses the Date preset's configuration, time schema, and day arithmetic, and declares the fields it stores with Zod schemas.
+
+```ts twoslash file="../../../snippets/run-code/chrono-reviewed.ts" fold height=520
+```
+
+<RunCode code={reviewedCode} />
+
+Retrievability falls from 0.915 on January 4 to 0.885 on January 8. Rating the card then stores the new `lastReviewAt` without a `dueAt`, and rollback restores January 1.
+
+- `normalize` returns the last review time as `previous`. Its `current` is the review time: `time` during review, the revlog's `reviewTime` during rollback.
+- `defaultValue` receives the time of the event as `time`. The card default also runs for `newCard` and `forget`, with `previous: null`.
+- A New card uses zero elapsed days. Any other card must carry its last review time, or the review throws `SRSSchemaError`.
+- No learning or relearning step is scheduled, so a card stays in the Review state even after Again.
+
+:::note Interval policies are rejected
+`.create()` throws `SRSOperationError` when a scheduler with this Chrono has middleware that declares a `nextInterval` handler or sets `requiresInterval`: the desired-retention, fuzz, learning-steps, maximum-interval, monotonic-interval, Cost ADR, and scheduled-days middleware. A custom middleware that writes `ctx.scheduledDays` makes the review throw the same error. Query an interval on demand with `scheduler.nextInterval(...)` or `scheduler.model.nextInterval(...)`; neither writes to the card.
+:::

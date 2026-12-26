@@ -5,6 +5,7 @@ description: 選擇 ts-fsrs 的時間表示，理解 normalize 與天數運算�
 
 import RunCode from '../../../components/RunCode'
 import chronoCode from '@/snippets/run-code/chrono.ts?raw'
+import reviewedCode from '@/snippets/run-code/chrono-reviewed.ts?raw'
 
 # Chrono 概覽
 
@@ -59,3 +60,25 @@ Date 和 Temporal 需要向 `create({ config })` 傳入完整設定；只有 Num
 同樣的兩小時時間差，UTC 日期預設得到 `1`，自訂 Chrono 得到 `0.08333333333333333`。呼叫 `add(from, 0.5)` 增加十二小時，得到 1 月 2 日 11:00 UTC。
 
 這個自訂 Chrono 計算固定時長，不處理當地日曆天或日光節約時間。如果需要這些日曆規則，選擇 Temporal 預設。模型與排程策略的組合方式見[架構](../architecture)。
+
+## 定義不求解間隔的 Chrono
+
+如果應用程式按目前的回憶機率決定複習哪些卡片，而不依賴已儲存的到期時間，可以為 Chrono 設定 `timeBasis: 'reviewed'`。預設值 `'scheduled'` 表示 Chrono 寫入的是計畫時間：複習時求解下一次間隔，並保存卡片的到期時間。設為 `'reviewed'` 時寫入的是實際複習時間：複習時不求解間隔，也不呼叫 `add`，卡片不需要 `dueAt`。
+
+ts-fsrs 沒有內建這樣的預設。下面的範例自行定義一個：重用 Date 預設的設定、時間 schema 和天數運算，並用 Zod schema 宣告它保存的欄位。
+
+```ts twoslash file="../../../snippets/run-code/chrono-reviewed.ts" fold height=520
+```
+
+<RunCode code={reviewedCode} />
+
+回憶機率從 1 月 4 日的 0.915 降到 1 月 8 日的 0.885。此時對卡片評分，只保存新的 `lastReviewAt`，沒有 `dueAt`；撤銷後還原為 1 月 1 日。
+
+- `normalize` 把上次複習時間作為 `previous` 回傳。`current` 是複習時間：複習時取 `time`，撤銷時取 revlog 的 `reviewTime`。
+- `defaultValue` 收到的 `time` 是事件發生的時間。card 的預設值在 `newCard` 和 `forget` 時也會執行，此時 `previous` 為 `null`。
+- New 卡片的經過天數為零。其他卡片必須帶有上次複習時間，否則複習會拋出 `SRSSchemaError`。
+- 不會安排學習或重學步驟，因此即使評為 Again，卡片仍處於 Review 狀態。
+
+:::note 間隔策略會被拒絕
+使用這種 Chrono 的排程器如果註冊了宣告 `nextInterval` 處理器或設定了 `requiresInterval` 的中介軟體，`.create()` 會拋出 `SRSOperationError`：包括目標保留率、模糊、學習步驟、最大間隔、單調間隔、Cost ADR 和 scheduled-days 中介軟體。自訂中介軟體寫入 `ctx.scheduledDays` 時，複習也會拋出 `SRSOperationError`。需要間隔時可呼叫 `scheduler.nextInterval(...)` 或 `scheduler.model.nextInterval(...)` 單獨查詢，兩者都不會寫入卡片。
+:::
