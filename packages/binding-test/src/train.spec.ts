@@ -71,36 +71,36 @@ describe('FSRS compute_parameters', () => {
     console.log('Minimal data parameters:', parameters)
   })
 
-  test.each([
-    'FSRS-6',
-    'FSRS-7',
-  ] as const)('selects %s for training and evaluation', async (modelVersion) => {
-    const items = convertCsvToFsrsItems(
-      fs.readFileSync(new URL('./revlog.csv', import.meta.url)),
-      4,
-      'Asia/Shanghai',
-      modelVersion
-    ).slice(0, 2048)
-    const options = {
-      enableShortTerm: true,
-      modelVersion,
-      timeout: 5,
-      trainingConfig: {
-        numEpochs: 2,
-        batchSize: 128,
-        seed: 2023,
-        maxSeqLen: 256,
-        learningRate: 0.04,
-        gamma: 1,
-      },
+  test.each(['FSRS-6', 'FSRS-7'] as const)(
+    'selects %s for training and evaluation',
+    async (modelVersion) => {
+      const items = convertCsvToFsrsItems(
+        fs.readFileSync(new URL('./revlog.csv', import.meta.url)),
+        4,
+        'Asia/Shanghai',
+        modelVersion
+      ).slice(0, 2048)
+      const options = {
+        enableShortTerm: true,
+        modelVersion,
+        timeout: 5,
+        trainingConfig: {
+          numEpochs: 2,
+          batchSize: 128,
+          seed: 2023,
+          maxSeqLen: 256,
+          learningRate: 0.04,
+          gamma: 1,
+        },
+      }
+      const parameters = await computeParameters(items, options)
+      expect(parameters).toHaveLength(modelVersion === 'FSRS-6' ? 21 : 34)
+      expect(parameters.every(Number.isFinite)).toBe(true)
+      const metrics = await evaluateWithTimeSeriesSplits(items, options)
+      expect(Number.isFinite(metrics.logLoss)).toBe(true)
+      expect(Number.isFinite(metrics.rmseBins)).toBe(true)
     }
-    const parameters = await computeParameters(items, options)
-    expect(parameters).toHaveLength(modelVersion === 'FSRS-6' ? 21 : 34)
-    expect(parameters.every(Number.isFinite)).toBe(true)
-    const metrics = await evaluateWithTimeSeriesSplits(items, options)
-    expect(Number.isFinite(metrics.logLoss)).toBe(true)
-    expect(Number.isFinite(metrics.rmseBins)).toBe(true)
-  })
+  )
 
   test.each(['FSRS-6', 'FSRS-7'] as const)(
     'forwards scheduling penalties for %s training and evaluation',
@@ -255,18 +255,22 @@ describe('FSRS compute_parameters', () => {
 
   test('compute_parameters passes external training config', async () => {
     const item = createMinimalTestItem()
+    const trainingConfig = {
+      numEpochs: 5,
+      batchSize: 0,
+      seed: 2023,
+      maxSeqLen: 256,
+      learningRate: 0.04,
+      gamma: 0.0001,
+    }
 
+    await expect(
+      computeParameters([item], { enableShortTerm: true, trainingConfig })
+    ).resolves.toHaveLength(34)
     await expect(
       computeParameters([item], {
         enableShortTerm: true,
-        trainingConfig: {
-          numEpochs: 5,
-          batchSize: 0,
-          seed: 2023,
-          maxSeqLen: 256,
-          learningRate: 0.04,
-          gamma: 0.0001,
-        },
+        trainingConfig: { ...trainingConfig, gamma: Number.NaN },
       })
     ).rejects.toThrow('compute_parameters failed')
   })
