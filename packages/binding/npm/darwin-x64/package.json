@@ -1,6 +1,6 @@
 {
   "name": "@open-spaced-repetition/binding-darwin-x64",
-  "version": "0.6.3",
+  "version": "0.7.0",
   "cpu": [
     "x64"
   ],

@@ -1,5 +1,19 @@
 # ts-fsrs
 
+## 6.1.0
+
+### Minor Changes
+
+- [#626](https://github.com/open-spaced-repetition/ts-fsrs/pull/626) [`f0e15ff`](https://github.com/open-spaced-repetition/ts-fsrs/commit/f0e15ff151b62e64ad11be934da16229e0cb6edb) Thanks [@ishiko732](https://github.com/ishiko732)! - feat: support custom rating scales and preview grade subsets. `schedulerCostAdrMiddleware` supports only the default FSRS scale.
+
+### Patch Changes
+
+- [#620](https://github.com/open-spaced-repetition/ts-fsrs/pull/620) [`7f60a39`](https://github.com/open-spaced-repetition/ts-fsrs/commit/7f60a3952ae8a403003323a593fe0ccec11640b0) Thanks [@ishiko732](https://github.com/ishiko732)! - feat: support custom model `forward` result types, including packed typed arrays in `Reschedule.replay`.
+
+- [#671](https://github.com/open-spaced-repetition/ts-fsrs/pull/671) [`99d2814`](https://github.com/open-spaced-repetition/ts-fsrs/commit/99d28146f0477bfb14808c3cd948776c8487e382) Thanks [@ishiko732](https://github.com/ishiko732)! - fix: export `GradedPreviewResult`, the `core.preview(...)` result for non-default grades, so libraries can emit declarations for previews without TS4023.
+- Updated dependencies [[`7f60a39`](https://github.com/open-spaced-repetition/ts-fsrs/commit/7f60a3952ae8a403003323a593fe0ccec11640b0), [`e599ca2`](https://github.com/open-spaced-repetition/ts-fsrs/commit/e599ca203903c795f681dd64c6aab16d07e7b972), [`99d2814`](https://github.com/open-spaced-repetition/ts-fsrs/commit/99d28146f0477bfb14808c3cd948776c8487e382), [`f0e15ff`](https://github.com/open-spaced-repetition/ts-fsrs/commit/f0e15ff151b62e64ad11be934da16229e0cb6edb)]:
+  - @open-spaced-repetition/srs-kit@1.1.0
+
 ## 6.0.1
 
 ### Patch Changes
