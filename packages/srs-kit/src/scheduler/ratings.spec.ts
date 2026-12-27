@@ -423,6 +423,39 @@ describe('rating scales', () => {
       }
     )
 
+    it('reviews own cards of a model chosen at runtime', () => {
+      // Its cards have other fields than those of SM2Model.
+      const sixGrade = createDummyModel('six-grade', sm2SixGradeScale)
+      const scheduler = defineScheduler({
+        model: sixGrade as typeof SM2Model | typeof sixGrade,
+        chrono: numericChrono,
+      }).create({ config: {} })
+      const card = scheduler.newCard({ now: 0 })
+      const items = [...scheduler.preview({ card, now: 0 })]
+
+      expectTypeOf(items[0].grade).toEqualTypeOf<Grade | SM2SixGrade>()
+      expectTypeOf(items[0].revlog.rating).toEqualTypeOf<Grade | SM2SixGrade>()
+      expect(items.map(({ grade }) => grade)).toEqual([0, 1, 2, 3, 4, 5])
+      const { card: reviewed } = scheduler.review({ card, grade: 3, now: 0 })
+      expect(reviewed).toEqual(items[3].card)
+      // @ts-expect-error Only the six-grade model supports grade 5.
+      const five = () => scheduler.review({ card, grade: 5, now: 0 })
+      expect(five).not.toThrow()
+    })
+
+    it('reviews the previewed grades of a model typed as AnyModel', () => {
+      const scheduler = defineScheduler({
+        model: SM2Model as AnyModel,
+        chrono: numericChrono,
+      }).create({ config: { weights: SM2_DEFAULT_WEIGHTS } })
+      const card = scheduler.newCard({ now: 0 })
+      const items = [...scheduler.preview({ card, now: 0 })]
+
+      expect(
+        items.map(({ grade }) => scheduler.review({ card, grade, now: 0 }))
+      ).toEqual(items.map(({ card, revlog }) => ({ card, revlog })))
+    })
+
     it.each([false, true])(
       'requires preview grades shared by every possible scale',
       (high) => {

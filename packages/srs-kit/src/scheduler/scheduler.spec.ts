@@ -36,6 +36,9 @@ import type {
 import {
   config,
   createSM2NumericScheduler,
+  partsOfEnv,
+  partsOfModel,
+  reviewWith,
   sourceCardSchema,
   sourceConfigSchema,
   sourceMiddleware,
@@ -999,6 +1002,23 @@ describe('defineScheduler', () => {
     expect(chainedCore.review({ card, grade: Rating.Good, now: 1 })).toEqual(
       onceCore.review({ card, grade: Rating.Good, now: 1 })
     )
+  })
+
+  it('gives callers of generic functions exact types', () => {
+    const calls = () => {
+      const base = createSM2NumericScheduler()
+      const baseCore = base.create({ config })
+      const card = baseCore.newCard()
+      const ofModel = partsOfModel(SM2Model)
+      expectTypeOf(ofModel.scheduler).toEqualTypeOf(scheduler)
+      expectTypeOf(ofModel.core).toEqualTypeOf(baseCore)
+      expectTypeOf(ofModel.card).toEqualTypeOf(card)
+      expectTypeOf(partsOfEnv(base).card).toEqualTypeOf(card)
+      expectTypeOf(reviewWith(baseCore, card, 3).card).toEqualTypeOf(card)
+      // @ts-expect-error The caller passes a grade outside the scale.
+      reviewWith(baseCore, card, 5)
+    }
+    expect(calls).toBeTypeOf('function')
   })
 
   it('keeps union card init input branches in newCard options', () => {

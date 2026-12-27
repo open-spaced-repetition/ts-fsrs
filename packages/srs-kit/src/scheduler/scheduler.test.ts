@@ -1,14 +1,25 @@
 import type { AnyChrono } from '@/chrono/chrono.js'
 import { numericChrono } from '@/chrono/presets/numeric/chrono.js'
-import { type AnyMiddleware, defineMiddleware } from '@/middleware/index.js'
+import {
+  type AnyMiddleware,
+  defineMiddleware,
+  schedulerStatsMiddleware,
+} from '@/middleware/index.js'
+import type { AnyModel } from '@/model/index.js'
 import { SM2_DEFAULT_WEIGHTS, SM2Model } from '@/model/sm2.test.js'
+import type { Grade } from '@/primitives/rating.js'
 import { defineSchema, isObject } from '@/schema/index.js'
 import {
   defineStringFieldOutputSchema,
   defineStringFieldSchema,
 } from '@/schema/string-field.test.js'
 import { defineScheduler } from './define-scheduler.js'
-import type { BlankSchedulerEnv, CustomScheduler } from './scheduler.js'
+import type {
+  BlankSchedulerCoreEnv,
+  BlankSchedulerEnv,
+  CustomScheduler,
+  SchedulerCore,
+} from './scheduler.js'
 
 export const createSM2NumericScheduler = () =>
   defineScheduler({
@@ -102,6 +113,30 @@ export const statusMiddleware = defineMiddleware({
 export const coreOfEnv = <Env extends BlankSchedulerEnv>(
   scheduler: CustomScheduler<string, Env>
 ) => scheduler.create(null as never)
+
+export const reviewWith = <Env extends BlankSchedulerCoreEnv>(
+  core: SchedulerCore<Env>,
+  card: Env['card']['input'],
+  grade: Grade
+) => core.review({ card, grade })
+
+export const partsOfEnv = <Env extends BlankSchedulerEnv>(
+  scheduler: CustomScheduler<string, Env>
+) => ({
+  scheduler: scheduler.use(schedulerStatsMiddleware),
+  card: scheduler.create(null as never).newCard(null as never),
+})
+
+export function partsOfModel<M extends AnyModel>(model: M) {
+  const scheduler = defineScheduler({ model, chrono: numericChrono })
+  const core = scheduler.create(null as never)
+  return {
+    scheduler: scheduler.use(schedulerStatsMiddleware),
+    core,
+    card: core.newCard(null as never),
+    grades: core.ratings.grades,
+  }
+}
 
 export function cardsOfChrono<C extends AnyChrono>(chrono: C) {
   const scheduler = defineScheduler({ model: SM2Model, chrono })

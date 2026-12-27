@@ -91,14 +91,12 @@ export function defineScheduler<
   >,
 >(
   definition: Definition & DefineSchedulerInput<M, C>
-): M extends AnyModel
-  ? CustomScheduler<
-      SchedulerNameOf<M>,
-      InitialSchedulerEnv<M, C, PreviewGradeOfDefinition<Definition>>,
-      M,
-      C
-    >
-  : never {
+): CustomScheduler<
+  SchedulerNameOf<M>,
+  InitialSchedulerEnv<M, C, PreviewGradeOfDefinition<Definition>>,
+  M,
+  C
+> {
   const { model, chrono, preview } = definition
   const ratings = createSchedulerRatings(
     model.ratings ?? defaultRatingScale,
