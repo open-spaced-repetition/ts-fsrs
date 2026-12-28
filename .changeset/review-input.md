@@ -7,7 +7,7 @@ feat: models and middleware can declare `schema.reviewInput` to accept per-revie
 
 Three patterns in generic functions no longer compile:
 
-- Assigning a result to `ReturnType<typeof core.review>`, or that of another core method, when the env, model, or middleware is a type parameter. Let TypeScript infer the type, or use `ScheduleResult<Env['card']['output'], Env['revlog']['output']>`.
+- Assigning a result to `ReturnType<typeof core.review>`, or that of `preview`, `forward`, or `nextInterval`, when the env, model, or middleware is a type parameter. Let TypeScript infer the type; for `review`, `ScheduleResult<Env['card']['output'], Env['revlog']['output']>` also works.
 - Building `history` items for `core.forward`, `Reschedule.reschedule`, or `Reschedule.replay` when the middleware is a type parameter. Do it in a function generic over the core's env, and call that function with a concrete core: `<Env extends BlankSchedulerCoreEnv>(core: SchedulerCore<Env>) => core.forward({ history })`.
 - Forwarding `...args: Parameters<typeof core.review>` when the env, model, or middleware is a type parameter. Take `input: Parameters<typeof core.review>[0]` and call `core.review(input)`.
 
