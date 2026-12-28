@@ -267,6 +267,25 @@ describe('schedulerFuzzingMiddleware review', () => {
     expect(rng).toHaveBeenCalledWith(`${cardId}1`)
   })
 
+  it('stays near maximumInterval when the model interval is far above it', () => {
+    const core = defineScheduler({ model: FSRS6Model, chrono: dateChrono })
+      .use(createSchedulerFuzzingMiddleware({ rng: () => () => 0 }))
+      .create({ config: { ...config, maximumInterval: 365 } })
+    const card = {
+      ...core.newCard({ now, cardId: 'long-interval' }),
+      state: State.Review,
+      stability: 3_000,
+      difficulty: 5,
+      lastReviewAt: new Date(now.getTime() - 365 * DAY),
+      reps: 8,
+    }
+
+    const result = core.review({ card, grade: Rating.Good, now })
+
+    // This rng always picks the lowest day of the 345 to 365 day range.
+    expect(scheduledDays(result.card.dueAt, now)).toBe(345)
+  })
+
   it('is independent of the stats middleware registration order', () => {
     const cardId = 'stable-order'
     const fuzzFirstCard = fuzzFirstCore.newCard({ now, cardId })

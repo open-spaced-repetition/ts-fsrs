@@ -20,13 +20,15 @@ export function getFuzzRange(
   maximumInterval: number,
   fuzzRanges: readonly FuzzRange[] = FUZZ_RANGES
 ): { readonly minInterval: number; readonly maxInterval: number } {
+  // Cap first, so the fuzz size follows the interval that is being scheduled.
+  const cappedInterval = Math.min(interval, maximumInterval)
   let delta = 1
   for (const range of fuzzRanges) {
     delta +=
-      range.factor * Math.max(Math.min(interval, range.end) - range.start, 0)
+      range.factor *
+      Math.max(Math.min(cappedInterval, range.end) - range.start, 0)
   }
 
-  const cappedInterval = Math.min(interval, maximumInterval)
   let minInterval = Math.max(2, Math.round(cappedInterval - delta))
   const maxInterval = Math.min(
     Math.round(cappedInterval + delta),
@@ -67,6 +69,7 @@ export const fnv1aMulberry32Rng: FuzzingRng = (seed) =>
 
 /**
  * Applies deterministic fuzzing, preserving unfuzzed fractional intervals when configured.
+ * The result never exceeds the maximum interval, even when fuzzing is disabled.
  */
 export function withFuzzing(
   interval: number,
@@ -75,7 +78,8 @@ export function withFuzzing(
   seed?: string
 ) {
   if (!config.enableFuzz || interval < 2.5) {
-    return config.fractionalDays ? interval : Math.round(interval)
+    const cappedInterval = Math.min(interval, config.maximumInterval)
+    return config.fractionalDays ? cappedInterval : Math.round(cappedInterval)
   }
 
   const { minInterval, maxInterval } = getFuzzRange(
