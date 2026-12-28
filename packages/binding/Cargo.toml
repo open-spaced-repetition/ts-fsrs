@@ -24,7 +24,7 @@ itertools = "0.16.0"
 
 [dependencies.fsrs]
 git = "https://github.com/open-spaced-repetition/fsrs-rs"
-rev = "158a1151ee221535b3b328ba1c9d3be4ad534599"
+rev = "696e5d591aa001ef56926ee33ba28939fea9d0db"
 default-features = false
 
 [build-dependencies]
