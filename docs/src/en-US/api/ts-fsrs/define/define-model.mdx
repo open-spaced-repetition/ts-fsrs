@@ -55,7 +55,7 @@ const model = FSRS6Model.create({
 | `bounds` | Memory-state bounds (`sMin`, `sMax`, `dMin`, `dMax`, …). |
 | `algorithm` | The model's algorithm value. |
 | `step` | `({ memoryState, rating, elapsedDays }) => memoryState` — updates memory on a review. |
-| `nextInterval` | `(memoryState, desiredRetention) => days` — the base interval. |
+| `nextInterval` | `(memoryState, desiredRetention) => days` — the base interval. Needed only to schedule a due time: without it, `defineModel` returns a [`MemoryModel`](../../../guide/model/#memory-models). |
 | `forgettingCurve` | `(memoryState, elapsedDays) => probability` — estimated recall. |
 | `forward` | Replays a history and returns the memory state after each review. |
 
