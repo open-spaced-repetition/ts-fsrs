@@ -206,6 +206,12 @@ describe('Reschedule review input', () => {
       })
     )
     const hinted = new Reschedule(middlewareOnly)
+    const either = new Reschedule(
+      defineScheduler({
+        model: historyModel as typeof FSRS6Model | typeof historyModel,
+        chrono: dateChrono,
+      }).create({ config })
+    )
     expectTypeOf<
       keyof Parameters<typeof plain.reschedule>[0]['history'][number]
     >().toEqualTypeOf<'rating' | 'reviewTime'>()
@@ -218,6 +224,9 @@ describe('Reschedule review input', () => {
     expectTypeOf<
       Parameters<typeof hinted.reschedule>[0]['history'][number]['hint']
     >().toEqualTypeOf<number>()
+    expectTypeOf<
+      keyof Parameters<typeof either.replay>[0]['history'][number]
+    >().toEqualTypeOf<'rating' | 'reviewTime' | 'history'>()
 
     type Either = { readonly hint: number } | HistoryInput
     type EitherCore = SchedulerCore<

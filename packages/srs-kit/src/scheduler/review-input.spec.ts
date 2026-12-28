@@ -234,6 +234,24 @@ describe('review input shared by the model and middleware', () => {
     expectTypeOf<Review<WithInput<HistoryReviewInput | Boost>>>().toEqualTypeOf<
       Review<HistoryEnv> | Review<BoostEnv>
     >()
+
+    // The same holds from `defineScheduler`, where a model may read nothing and
+    // the inputs of one schema may share no key.
+    const either = createReader(
+      'either',
+      [],
+      defineSchema<HistoryReviewInput | Boost>(() => ({ issues: [] }))
+    )
+    type EnvOf<
+      M extends typeof SM2Model | typeof SM2SixGradeHistoryModel,
+      MWs extends readonly AnyMiddleware[],
+    > = SchedulerEnvFor<M, typeof dateChrono, MWs>
+    expectTypeOf<
+      Review<EnvOf<typeof SM2Model | typeof SM2SixGradeHistoryModel, []>>
+    >().toExtend<HistoryReviewInput>()
+    expectTypeOf<Review<EnvOf<typeof SM2Model, [typeof either]>>>().toExtend<
+      HistoryReviewInput | Boost
+    >()
   })
 
   it('reads it in every call, parsed once, validated first, never stored', () => {

@@ -422,12 +422,16 @@ type SchedulerCoreReviewInputEnv<Env> = UnionToIntersection<
     : never
 >
 
-// Carries a concrete model that declares `schema.reviewInput`; adds nothing
-// otherwise, keeping hovers unchanged.
-type SchedulerCoreDefinitionEnv<M extends AnyModel> =
-  SchedulerEnvFor<M, AnyChrono, []> extends { readonly reviewInput: AnySchema }
-    ? { readonly definition: SchedulerDefinition<M> }
-    : unknown
+// Carries a concrete model that declares `schema.reviewInput`, or a union with
+// one that does; adds nothing otherwise, keeping hovers unchanged.
+type SchedulerCoreDefinitionEnv<M extends AnyModel> = [
+  Extract<
+    SchedulerEnvFor<M, AnyChrono, []>,
+    { readonly reviewInput: AnySchema }
+  >,
+] extends [never]
+  ? unknown
+  : { readonly definition: SchedulerDefinition<M> }
 
 export type SchedulerDefaultValueContext<Env extends BlankSchedulerEnv> =
   | {

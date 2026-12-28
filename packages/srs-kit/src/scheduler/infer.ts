@@ -92,7 +92,11 @@ type EnvSchemaOf<S extends AnySchema, Mode extends 'input' | 'output'> =
       ? SchemaInput<S>
       : SchemaOutput<S>
 
-type HasAddedKeys<Input, Output> = [keyof Input | keyof Output] extends [never]
+type KeysOfEach<T> = T extends unknown ? keyof T : never
+
+type HasAddedKeys<Input, Output> = [
+  KeysOfEach<Input> | KeysOfEach<Output>,
+] extends [never]
   ? false
   : true
 
@@ -176,16 +180,19 @@ type ModelReviewInputEnv<M extends AnyModel> = M extends {
   }
 }
   ? [Schema] extends [undefined]
-    ? unknown
+    ? // biome-ignore lint/complexity/noBannedTypes: `unknown` would absorb a union
+      {}
     : AnyReviewInputSchema extends Schema
-      ? unknown
+      ? // biome-ignore lint/complexity/noBannedTypes: `unknown` would absorb a union
+        {}
       : {
           readonly reviewInput: SRSSchema<{
             input: SchemaInput<NonNullable<Schema>>
             output: SchemaOutput<NonNullable<Schema>>
           }>
         }
-  : unknown
+  : // biome-ignore lint/complexity/noBannedTypes: `unknown` would absorb a union
+    {}
 
 // Every schema validates the same raw input, so input fields intersect; one
 // parameter per schema keeps a schema's own union or `unknown` input whole.
@@ -258,11 +265,11 @@ type EnvReviewInputFields<Env, Mode extends 'input' | 'output'> = [
 type ExtendSchedulerReviewInputEnv<
   Env,
   AddedMWs extends readonly AnyMiddleware[],
-> =
-  HasAddedKeys<
-    MiddlewareReviewInputFields<AddedMWs>,
-    MiddlewareReviewInputOutput<AddedMWs>
-  > extends true
+> = Env extends unknown
+  ? HasAddedKeys<
+      MiddlewareReviewInputFields<AddedMWs>,
+      MiddlewareReviewInputOutput<AddedMWs>
+    > extends true
     ? {
         readonly reviewInput: SRSSchema<{
           input: FlattenObject<
@@ -277,7 +284,9 @@ type ExtendSchedulerReviewInputEnv<
       }
     : [Env] extends [{ readonly reviewInput: infer Schema }]
       ? { readonly reviewInput: Schema }
-      : unknown
+      : // biome-ignore lint/complexity/noBannedTypes: `unknown` would absorb a union
+        {}
+  : never
 
 type SchedulerObjectKey = 'card' | 'revlog'
 
