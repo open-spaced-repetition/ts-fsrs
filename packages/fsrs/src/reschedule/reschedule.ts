@@ -1,7 +1,10 @@
 import {
   type AnySchedulerCore,
+  type AnySchema,
+  type IsAny,
   type ModelReview,
   parse,
+  type SchemaInput,
 } from '@open-spaced-repetition/srs-kit'
 import { FSRSValidationError } from '../error.js'
 import type {
@@ -9,7 +12,6 @@ import type {
   GradeOf,
   MemoryStateOf,
   NonManualReview,
-  RatingOf,
   ReplayInput,
   ReplayResultOf,
   RescheduleInput,
@@ -20,12 +22,14 @@ import type {
 } from './infer.js'
 
 // History may include manual ratings, but every possible scheduler must accept each value.
-type HistoryRating<S extends AnySchedulerCore> = (
-  S extends AnySchedulerCore
-    ? (rating: RatingOf<S>) => void
-    : never
-) extends (rating: infer R extends number) => void
-  ? R
+// `keyof` a union keeps shared ones; the condition hides this alias in hovers.
+type HistoryRating<S extends AnySchedulerCore> =
+  IsAny<S> extends true ? number : number & keyof RatingRecord<S['ratings']>
+
+type RatingRecord<Ratings> = Ratings extends {
+  readonly ratingSchema: infer Schema extends AnySchema
+}
+  ? Record<SchemaInput<Schema>, unknown>
   : never
 
 /** A typed array with one fixed-width row per review. */

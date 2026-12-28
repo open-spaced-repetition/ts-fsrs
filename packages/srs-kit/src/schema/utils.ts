@@ -49,8 +49,14 @@ export type Prettify<T> = [T] extends [BuiltIn]
   ? T
   : { [K in keyof T]: T[K] } & {}
 
-/** Flattens an object type without `Prettify`'s built-in check. */
-export type FlattenObject<T> = { [K in keyof T]: T[K] } & {}
+/**
+ * Flattens an object type without `Prettify`'s built-in check. The condition
+ * always holds; it keeps this name in declarations of generic callers, where
+ * the expanded type fails the env constraint (TS2344).
+ */
+export type FlattenObject<T> = [T] extends [unknown]
+  ? { [K in keyof T]: T[K] } & {}
+  : never
 
 export type EmptyObject = Record<PropertyKey, never>
 

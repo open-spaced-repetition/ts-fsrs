@@ -58,7 +58,7 @@ type SchedulerEnvValue<
 > =
   IsAny<Env> extends true
     ? number
-    : [Env] extends [{ readonly [K in Key]: infer Value extends number }]
+    : Env extends { readonly [K in Key]: infer Value extends number }
       ? Value
       : Default
 
@@ -74,23 +74,34 @@ type SchedulerEnvRating<Env extends SchedulerRatingsEnv> = SchedulerEnvValue<
 type SchedulerEnvPreviewGrade<Env extends SchedulerRatingsEnv> =
   SchedulerEnvValue<Env, 'preview', SchedulerEnvGrade<Env>>
 
+/**
+ * Grades that every env of a union accepts: `keyof` a union keeps shared keys.
+ * Written in the branch, because hovers and errors print the name of an alias.
+ */
 export type SchedulerCoreInputGrade<Env extends BlankSchedulerCoreEnv> =
-  IsAny<Env> extends true ? any : SchedulerEnvGrade<Env>
+  IsAny<Env> extends true
+    ? any
+    : number &
+        keyof (Env extends { readonly grade: infer G extends number }
+          ? Record<G, unknown>
+          : Record<Grade, unknown>)
 
-type CarryRatingsKey<
-  Env extends SchedulerRatingsEnv,
-  Key extends keyof SchedulerRatingsEnv,
-> = [Env] extends [{ readonly [K in Key]: infer Value extends number }]
+type CarryRatingsKey<Env, Key extends keyof SchedulerRatingsEnv> = [
+  Env,
+] extends [{ readonly [K in Key]: infer Value extends number }]
   ? { readonly [K in Key]: Value }
   : unknown
 
-/** Keeps the env's rating values when middleware extends it. */
-export type CarrySchedulerRatingsEnv<Env extends SchedulerRatingsEnv> =
-  Env extends unknown
-    ? CarryRatingsKey<Env, 'grade'> &
-        CarryRatingsKey<Env, 'rating'> &
-        CarryRatingsKey<Env, 'preview'>
-    : never
+/**
+ * Keeps the env's rating values when middleware extends it. `{} &`, as a bare
+ * `unknown` would absorb the other envs of a union. `Env` has no constraint:
+ * declarations of generic callers would fail it (TS2344).
+ */
+export type CarrySchedulerRatingsEnv<Env> = Env extends unknown
+  ? {} & CarryRatingsKey<Env, 'grade'> &
+      CarryRatingsKey<Env, 'rating'> &
+      CarryRatingsKey<Env, 'preview'>
+  : never
 
 // ==========
 // Scheduler Core
@@ -175,11 +186,14 @@ export interface SchedulerCore<
   readonly model: M
   readonly chrono: C
   readonly definition: SchedulerDefinition
-  readonly ratings: SchedulerRatings<
-    SchedulerEnvGrade<Env>,
-    SchedulerEnvRating<Env>,
-    SchedulerEnvPreviewGrade<Env>
-  >
+  // One per env of a union, so that `manual` excludes only its own grades.
+  readonly ratings: Env extends unknown
+    ? SchedulerRatings<
+        SchedulerEnvGrade<Env>,
+        SchedulerEnvRating<Env>,
+        SchedulerEnvPreviewGrade<Env>
+      >
+    : never
   readonly config: Readonly<Env['config']>
   readonly newCard: SchedulerNewCardFn<Env>
   readonly forward: (
@@ -349,15 +363,11 @@ export type SchedulerCreate<
   C extends AnyChrono = AnyChrono,
 > = (ctx: {
   readonly config: SchemaInput<Env['config']>
-}) => Env extends BlankSchedulerEnv
-  ? SchedulerCore<
-      // Not FlattenObject: it loses its name in declarations of generic
-      // callers, and the expanded type fails the Env constraint (TS2344).
-      Prettify<SchedulerCoreEnv<Env> & CarrySchedulerRatingsEnv<Env>>,
-      ReturnType<M['create']>,
-      ReturnType<C['create']>
-    >
-  : never
+}) => SchedulerCore<
+  Prettify<SchedulerCoreEnv<Env> & CarrySchedulerRatingsEnv<Env>>,
+  ReturnType<M['create']>,
+  ReturnType<C['create']>
+>
 
 /**
  * Scheduler definition that can be extended into independent middleware

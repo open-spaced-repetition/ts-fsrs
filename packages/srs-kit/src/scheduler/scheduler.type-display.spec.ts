@@ -298,6 +298,27 @@ const sixGradePreview = sixGradeCore.preview({
 
 const SELF = 'src/scheduler/scheduler.type-display.spec.ts'
 
+/** Type errors of `file` as if it contained `text`. */
+function errorsOf(file: string, text: string) {
+  const options = {
+    ...getTypeDisplayService().getProgram()!.getCompilerOptions(),
+    // The default adds dom, where `Prettify` leaves more names unexpanded.
+    lib: undefined,
+    noErrorTruncation: true,
+  }
+  const host = ts.createCompilerHost(options)
+  const { readFile } = host
+  // TypeScript asks with forward slashes, on Windows too.
+  host.readFile = (name) =>
+    path.resolve(name) === file ? text : readFile(name)
+  const program = ts.createProgram([file], options, host)
+  return program
+    .getSemanticDiagnostics(program.getSourceFile(file))
+    .map(({ messageText }) =>
+      ts.flattenDiagnosticMessageText(messageText, '\n')
+    )
+}
+
 describe('defineScheduler type display', () => {
   const service = getTypeDisplayService()
 
@@ -1022,20 +1043,42 @@ describe('defineScheduler type display', () => {
     }
   })
 
+  it('lists the accepted grades and the env in errors', () => {
+    const file = path.resolve('src/scheduler/wrong-use.ts')
+    const wrongUse = (model: string, use: string) => `
+import { numericChrono } from '@/chrono/presets/numeric/index.js'
+import { SM2Model } from '@/model/sm2.test.js'
+import { SM2SixGradeModel } from '@/model/sm2-six-grade.test.js'
+import { defineScheduler } from './define-scheduler.js'
+declare const value: never, six: boolean
+const definition = defineScheduler({ model: ${model}, chrono: numericChrono })
+const core = definition.create(value)
+${use}`
+    const wrongGrade = (model: string, grade: number) =>
+      wrongUse(model, `core.review({ card: value, grade: ${grade} })`)
+    expect([
+      errorsOf(file, wrongGrade('SM2Model', 5)),
+      errorsOf(file, wrongGrade('SM2SixGradeModel', 9)),
+      errorsOf(file, wrongGrade('six ? SM2SixGradeModel : SM2Model', 5)),
+      errorsOf(file, wrongUse('SM2Model', 'const text: string = core')),
+    ]).toEqual([
+      ["Type '5' is not assignable to type '1 | 2 | 3 | 4'."],
+      ["Type '9' is not assignable to type '0 | 1 | 2 | 3 | 4 | 5'."],
+      ["Type '5' is not assignable to type '1 | 2 | 3 | 4'."],
+      [
+        expect.stringMatching(
+          /^Type 'SchedulerCore<SchedulerCoreEnv<{ .* }>, ModelCore</
+        ),
+      ],
+    ])
+  })
+
   it('emits valid declarations for generic callers', () => {
     const source = path.resolve('src/scheduler/scheduler.test.ts')
     const declaration = source.replace(/\.ts$/, '.d.ts')
     const { text } = service.getEmitOutput(source, true).outputFiles[0]
-    const options = service.getProgram()!.getCompilerOptions()
-    const host = ts.createCompilerHost(options)
-    const { readFile } = host
-    host.readFile = (file) => (file === declaration ? text : readFile(file))
-    const program = ts.createProgram([declaration], options, host)
-    const errors = program.getSemanticDiagnostics(
-      program.getSourceFile(declaration)
-    )
 
-    expect(errors.map(({ messageText }) => messageText)).toEqual([])
+    expect(errorsOf(declaration, text)).toEqual([])
     // The type arguments of import("...").X<...> are not checked.
     expect(text).not.toMatch(/\b(Left|Right)\b/)
   })

@@ -245,19 +245,23 @@ export type SchedulerNameOf<M extends AnyModel> = M extends {
   ? Extract<Name, string | symbol>
   : never
 
-/** `ratings` of a custom-scale model and `preview` of a preview subset, if any. */
+/**
+ * `ratings` of a custom-scale model and `preview` of a preview subset, if any.
+ * `{} &`, as a bare `unknown` would absorb the other members of a model union.
+ * Not `EmptyPart`, as hovers would print it.
+ */
 type SchedulerRatingsEnvFor<
   M extends AnyModel,
   PreviewGrade extends number,
 > = (IsAny<M> extends true
   ? unknown
   : M extends Model<infer Env>
-    ? Env extends {
+    ? {} & (Env extends {
         readonly grade: infer G extends number
         readonly rating: infer R extends number
       }
-      ? { readonly grade: G; readonly rating: R }
-      : unknown
+        ? { readonly grade: G; readonly rating: R }
+        : unknown)
     : unknown) &
   ([PreviewGrade] extends [never]
     ? unknown
