@@ -116,10 +116,10 @@ checksum = "252afb9ae5eaa683babdc6a068b3f5726eb19e05070c731f9b2a23a7c3e8ed34"
 [[package]]
 name = "fsrs"
 version = "7.0.0"
-source = "git+https://github.com/open-spaced-repetition/fsrs-rs?rev=e289a7a17085c8ca4c5a36b58a0c68e6d9784f88#e289a7a17085c8ca4c5a36b58a0c68e6d9784f88"
+source = "git+https://github.com/open-spaced-repetition/fsrs-rs?rev=696e5d591aa001ef56926ee33ba28939fea9d0db#696e5d591aa001ef56926ee33ba28939fea9d0db"
 dependencies = [
  "bytemuck",
- "itertools 0.15.0",
+ "itertools",
  "ndarray",
  "rand",
  "rand_distr",
@@ -135,7 +135,7 @@ version = "0.0.2"
 dependencies = [
  "csv",
  "fsrs",
- "itertools 0.16.0",
+ "itertools",
  "jiff",
  "napi",
  "napi-build",
@@ -249,15 +249,6 @@ name = "heck"
 version = "0.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2304e00983f87ffb38b55b444b5e3b60a884b5d30c0fca7d82fe33449bbe55ea"
-
-[[package]]
-name = "itertools"
-version = "0.15.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8b4baf93f58d4425749ca49a51c50ebab072c5df6994d08fed93541c331481dc"
-dependencies = [
- "either",
-]
 
 [[package]]
 name = "itertools"

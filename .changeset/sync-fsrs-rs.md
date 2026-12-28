@@ -2,4 +2,4 @@
 "@open-spaced-repetition/binding": patch
 ---
 
-chore: update the Rust binding to fsrs-rs commit `e289a7a`.
+chore: update the Rust binding to fsrs-rs commit `696e5d5`.
