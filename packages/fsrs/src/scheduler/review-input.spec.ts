@@ -177,7 +177,8 @@ describe('Reschedule review input', () => {
 
   it('validates the fields of every non-manual review', () => {
     const invalid = [
-      { rating: Rating.Good, reviewTime: now, history: 'x', hint: 1 },
+      { rating: Rating.Good, reviewTime: now, history: [], hint: 1 },
+      { rating: Rating.Good, reviewTime: dayAfter(1), history: 'x', hint: 1 },
     ] as never
     expect(() => reschedule.reschedule({ history: invalid })).toThrow(
       'Expected review history'
@@ -228,6 +229,16 @@ describe('Reschedule review input', () => {
       keyof Parameters<typeof either.replay>[0]['history'][number]
     >().toEqualTypeOf<'rating' | 'reviewTime' | 'history'>()
 
+    type OptionalCore = SchedulerCore<
+      BlankSchedulerCoreEnv & {
+        readonly reviewInput: { readonly hint?: number }
+      }
+    >
+    expectTypeOf<
+      keyof Parameters<
+        Reschedule<OptionalCore>['reschedule']
+      >[0]['history'][number]
+    >().toEqualTypeOf<'rating' | 'reviewTime' | 'hint'>()
     type RecordCore = SchedulerCore<
       BlankSchedulerCoreEnv & {
         readonly reviewInput: Readonly<Record<string, unknown>>
@@ -297,6 +308,9 @@ describe('Reschedule review input', () => {
     expectTypeOf<
       SchedulerReviewInputOf<typeof foreign>
     >().toEqualTypeOf<HistoryInput>()
+    expectTypeOf(foreign.schema.reviewInput.parse).returns.toEqualTypeOf<{
+      passes: number
+    }>()
     expectTypeOf<
       ReturnType<typeof foreign.create>['definition']
     >().toEqualTypeOf<SchedulerDefinition<typeof foreignModel>>()

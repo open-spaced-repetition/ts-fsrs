@@ -7,8 +7,10 @@ import {
   type ReviewMiddlewareContext,
 } from '@/middleware/index.js'
 import {
+  type AnyModel,
   type AnyModelCore,
   defineModel,
+  type ModelCore,
   type ModelStepInput,
 } from '@/model/index.js'
 import {
@@ -710,6 +712,15 @@ describe('without review input', () => {
       nextInterval: 'card' | 'grade' | 'elapsedDays'
     }
     expectTypeOf<InputKeys<typeof plain>>().toEqualTypeOf<PlainKeys>()
+    expectTypeOf<
+      Extract<
+        keyof SchedulerEnvFor<AnyModel, typeof dateChrono, []>,
+        'reviewInput'
+      >
+    >().toEqualTypeOf<never>()
+    expectTypeOf<Parameters<ModelCore['step']>[0]>().toEqualTypeOf<
+      ModelStepInput<object>
+    >()
     // Calls through a core of unknown env stay checked, `ctx.instance` included.
     expectTypeOf<
       InputKeys<AnySchedulerCore | ReviewMiddlewareContext['instance']>
