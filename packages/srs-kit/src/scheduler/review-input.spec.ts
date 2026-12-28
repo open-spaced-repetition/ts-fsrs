@@ -251,6 +251,15 @@ describe('review input shared by the model and middleware', () => {
     expectTypeOf<
       Review<EnvOf<typeof SM2Model | typeof SM2SixGradeHistoryModel, []>>
     >().toExtend<HistoryReviewInput>()
+    expectTypeOf<
+      Review<
+        SchedulerEnvFor<
+          AnyModel | typeof SM2SixGradeHistoryModel,
+          typeof dateChrono,
+          []
+        >
+      >
+    >().toExtend<HistoryReviewInput>()
     expectTypeOf<Review<EnvOf<typeof SM2Model, [typeof either]>>>().toExtend<
       HistoryReviewInput | Boost
     >()
