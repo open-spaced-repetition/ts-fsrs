@@ -123,8 +123,17 @@ type ChronoDefinitionField<
   ? Field
   : undefined
 
-type ChronoDefinition<Schema extends ChronoDefinitionSchema> = {
-  readonly timeBasis?: ChronoTimeBasis
+// Carries a declared `reviewed` time basis in the chrono's type. Any other
+// time basis adds nothing, keeping hovers unchanged.
+type ChronoDefinitionTimeBasis<TimeBasis> = [TimeBasis] extends ['reviewed']
+  ? { readonly timeBasis: 'reviewed' }
+  : unknown
+
+type ChronoDefinition<
+  Schema extends ChronoDefinitionSchema,
+  TimeBasis extends ChronoTimeBasis | undefined,
+> = {
+  readonly timeBasis?: TimeBasis
   readonly schema: Schema
   readonly defaultValue?: ChronoDefaultValue<ChronoDefinitionEnv<Schema>>
   readonly normalize: ChronoTimeNormalizerDefinition<
@@ -135,9 +144,14 @@ type ChronoDefinition<Schema extends ChronoDefinitionSchema> = {
   readonly create: ChronoCreate<ChronoDefinitionEnv<Schema>>
 }
 
-export function defineChrono<const Schema extends ChronoDefinitionSchema>(
-  definition: ChronoDefinition<Schema>
-): Chrono<ChronoDefinitionEnv<Schema>> {
+export function defineChrono<
+  const Schema extends ChronoDefinitionSchema,
+  const TimeBasis extends ChronoTimeBasis | undefined =
+    | ChronoTimeBasis
+    | undefined,
+>(
+  definition: ChronoDefinition<Schema, TimeBasis>
+): Chrono<ChronoDefinitionEnv<Schema>> & ChronoDefinitionTimeBasis<TimeBasis> {
   return {
     timeBasis: definition.timeBasis,
     schema: {
@@ -149,5 +163,6 @@ export function defineChrono<const Schema extends ChronoDefinitionSchema>(
     normalize: resolveChronoTimeNormalizer(definition.normalize),
     defaultValue: definition.defaultValue ?? {},
     create: definition.create,
-  } as unknown as Chrono<ChronoDefinitionEnv<Schema>>
+  } as unknown as Chrono<ChronoDefinitionEnv<Schema>> &
+    ChronoDefinitionTimeBasis<TimeBasis>
 }

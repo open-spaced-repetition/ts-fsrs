@@ -6,7 +6,12 @@ import type {
   AnyMiddleware,
   ReviewCandidateContext,
 } from '@/middleware/index.js'
-import type { AnyModel } from '@/model/model.js'
+import type {
+  AnyMemoryModel,
+  AnyModel,
+  AnyModelCore,
+  MemoryModelCore,
+} from '@/model/model.js'
 import { State } from '@/primitives/state.js'
 import {
   type ParsedReviewInput,
@@ -28,12 +33,14 @@ import {
   elapsedDaysSchema,
   parse,
   runMiddlewares,
+  SRSOperationError,
   scheduledDaysSchema,
 } from '@/schema/index.js'
 import type { ScheduleResult } from './fields.js'
 import { defaultSchedulerRatings, type SchedulerRatings } from './ratings.js'
 import type {
   BlankSchedulerEnv,
+  MemorySchedulerCore,
   SchedulerCore,
   SchedulerCoreEnv,
   SchedulerCoreInputGrade,
@@ -54,7 +61,7 @@ import {
 
 export interface BaseSchedulerContext<
   Env extends BlankSchedulerEnv,
-  M extends AnyModel,
+  M extends AnyMemoryModel,
   C extends AnyChrono,
 > {
   readonly model: M
@@ -92,7 +99,7 @@ type RollbackResultDraft<Env extends BlankSchedulerEnv> = {
 }
 
 type NextIntervalMiddlewareOperationContext<Env extends BlankSchedulerEnv> = {
-  readonly instance: SchedulerCore<SchedulerCoreEnv<Env>>
+  readonly instance: MemorySchedulerCore<SchedulerCoreEnv<Env>>
   readonly config: Readonly<SchedulerCoreEnv<Env>['config']>
   readonly input: {
     readonly card: Readonly<SchedulerCoreEnv<Env>['card']['output']>
@@ -114,7 +121,7 @@ type ReviewMiddlewareOperationContext<Env extends BlankSchedulerEnv> =
   }
 
 type RollbackMiddlewareOperationContext<Env extends BlankSchedulerEnv> = {
-  readonly instance: SchedulerCore<SchedulerCoreEnv<Env>>
+  readonly instance: MemorySchedulerCore<SchedulerCoreEnv<Env>>
   readonly config: Readonly<SchedulerCoreEnv<Env>['config']>
   readonly input: {
     readonly card: Readonly<SchedulerCoreEnv<Env>['card']['output']>
@@ -187,12 +194,18 @@ class ReviewInput<Env extends BlankSchedulerEnv>
   }
 }
 
-/** The `SchedulerCore` a `BaseScheduler` implements. */
+/** Whether a model core also solves `nextInterval`. */
+// biome-ignore lint/suspicious/noExplicitAny: any memory core, as in AnyModelCore
+function solvesInterval(core: MemoryModelCore<any>): core is AnyModelCore {
+  return 'nextInterval' in core && typeof core.nextInterval === 'function'
+}
+
+/** The core every `BaseScheduler` implements; `nextInterval` adds to it. */
 type BaseSchedulerCore<
   Env extends BlankSchedulerEnv,
-  M extends AnyModel,
+  M extends AnyMemoryModel,
   C extends AnyChrono,
-> = SchedulerCore<
+> = MemorySchedulerCore<
   SchedulerCoreEnv<Env>,
   ReturnType<M['create']>,
   ReturnType<C['create']>
@@ -200,7 +213,7 @@ type BaseSchedulerCore<
 
 export class BaseScheduler<
   Env extends BlankSchedulerEnv = BlankSchedulerEnv,
-  M extends AnyModel = AnyModel,
+  M extends AnyMemoryModel = AnyModel,
   C extends AnyChrono = AnyChrono,
 > implements BaseSchedulerCore<Env, M, C>
 {
@@ -209,6 +222,10 @@ export class BaseScheduler<
   readonly model: ReturnType<M['create']>
   readonly chrono: ReturnType<C['create']>
   readonly ratings: BaseSchedulerCore<Env, M, C>['ratings']
+  /** Present only when the model solves `nextInterval`. */
+  declare readonly nextInterval?: SchedulerCore<
+    SchedulerCoreEnv<Env>
+  >['nextInterval']
   private readonly schedulerDefinition: SchedulerDefinition<M, C>
   private readonly timeBasis: TimeBasisRules
   private readonly defaultValue: SchedulerDefaultValue<Env>
@@ -265,6 +282,14 @@ export class BaseScheduler<
     this.chrono = Reflect.apply(chrono.create, chrono, [
       { config },
     ]) as ReturnType<C['create']>
+    if (solvesInterval(this.model)) {
+      this.nextInterval = (memoryState, desiredRetention, context) =>
+        this.queryNextInterval(memoryState, desiredRetention, context)
+    } else if (chrono.timeBasis !== 'reviewed') {
+      throw new SRSOperationError(
+        `Model ${String(model.name)} defines no nextInterval, which a chrono with a scheduled time basis needs`
+      )
+    }
     this.nextIntervalHandlers = middlewares.map(
       (middleware) => middleware.handlers?.nextInterval
     ) as readonly (NextIntervalRuntimeHandler<Env> | undefined)[]
@@ -408,14 +433,14 @@ export class BaseScheduler<
     ) as SchedulerCoreEnv<Env>['card']['output']
   }
 
-  nextInterval = (
-    memoryState: Parameters<ReturnType<M['create']>['nextInterval']>[0],
+  private queryNextInterval(
+    memoryState: object,
     desiredRetention: number,
     context: SchedulerNextIntervalContext<
       SchedulerCoreEnv<Env>['card']['input'],
       SchedulerCoreInputGrade<SchedulerCoreEnv<Env>>
     >
-  ): number => {
+  ): number {
     const grade = parse(this.ratings.gradeSchema, context.grade)
     const elapsedDays = parse(elapsedDaysSchema, context.elapsedDays)
     const retention = parse(desiredRetentionSchema, desiredRetention)
@@ -712,7 +737,14 @@ export class BaseScheduler<
         inner = new Map()
         intervalCache.set(nextMemoryState, inner)
       }
-      const value = this.model.nextInterval(nextMemoryState, desiredRetention)
+      // Only a middleware asks this of a model that defines no `nextInterval`.
+      const model = this.model
+      if (!solvesInterval(model)) {
+        throw new SRSOperationError(
+          `Model ${String(this.schedulerDefinition.model.name)} defines no nextInterval, so no interval can be solved`
+        )
+      }
+      const value = model.nextInterval(nextMemoryState, desiredRetention)
       inner.set(desiredRetention, value)
       return value
     }

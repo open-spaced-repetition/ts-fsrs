@@ -1086,7 +1086,7 @@ ${use}`
   // TS 5 needs this form, but the tests do not run TS 5.
   it('shows the ratings of an any env as a Readonly copy', () => {
     expect(quickInfoAt(service, SELF, 'core.ratings')).toBe(
-      '(property) SchedulerCore<any, AnyModelCore, AnyChronoCore>.ratings: Readonly<SchedulerRatings<number, number, number>>'
+      '(property) MemorySchedulerCore<any, AnyModelCore, AnyChronoCore>.ratings: Readonly<SchedulerRatings<number, number, number>>'
     )
   })
 

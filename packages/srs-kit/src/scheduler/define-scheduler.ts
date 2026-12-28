@@ -1,7 +1,12 @@
 import type { AnyChrono } from '@/chrono/chrono.js'
 import type { AnyMiddleware } from '@/middleware/index.js'
 import { schedulerIntervalMiddleware } from '@/middleware/interval/middleware.js'
-import type { AnyModel, Model } from '@/model/model.js'
+import type {
+  AnyMemoryModel,
+  AnyModel,
+  MemoryModel,
+  Model,
+} from '@/model/model.js'
 import type { Grade } from '@/primitives/rating.js'
 import { defaultRatingScale } from '@/primitives/rating-scale.js'
 import type { IsAny, Prettify } from '@/schema/index.js'
@@ -20,15 +25,18 @@ type GradeSignature<Env> =
       ? (grade: G) => void
       : (grade: Grade) => void
 
-type CommonModelGrade<M extends AnyModel> = (
+// Reads the model env as a `Model` first, as `ModelGradeOf` does.
+type CommonModelGrade<M extends AnyMemoryModel> = (
   M extends Model<infer Env>
     ? GradeSignature<Env>
-    : never
+    : M extends MemoryModel<infer Env>
+      ? GradeSignature<Env>
+      : never
 ) extends (grade: infer G extends number) => void
   ? G
   : never
 
-type DefineSchedulerInput<M extends AnyModel, C extends AnyChrono> = {
+type DefineSchedulerInput<M extends AnyMemoryModel, C extends AnyChrono> = {
   readonly model: M
   readonly chrono: C
   readonly preview?:
@@ -46,8 +54,15 @@ type PreviewGradeOfDefinition<Definition> = [Definition] extends [
   ? G
   : never
 
+// The models a chrono takes: scheduling a due time needs `nextInterval`.
+type ModelFor<C extends AnyChrono> = [C] extends [
+  { readonly timeBasis: 'reviewed' },
+]
+  ? AnyMemoryModel
+  : AnyModel
+
 type InitialSchedulerEnv<
-  M extends AnyModel,
+  M extends AnyMemoryModel,
   C extends AnyChrono,
   PreviewGrade extends number = never,
 > = Prettify<SchedulerEnvFor<M, C, readonly [], PreviewGrade>>
@@ -115,8 +130,12 @@ function assembleMiddlewares(
 // defineScheduler
 // ============
 
+/**
+ * A chrono that schedules a due time needs a model that solves `nextInterval`.
+ * A chrono with a `reviewed` time basis takes any memory model.
+ */
 export function defineScheduler<
-  const M extends AnyModel,
+  const M extends ModelFor<C>,
   const C extends AnyChrono,
   const Definition extends DefineSchedulerInput<M, C> = DefineSchedulerInput<
     M,

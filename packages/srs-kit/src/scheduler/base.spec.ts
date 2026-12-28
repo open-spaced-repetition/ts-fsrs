@@ -2210,7 +2210,7 @@ describe('card schema validation', () => {
       })
     ).toThrow('Parsed scheduler card is missing model memory state')
     expect(() =>
-      unmarkedCore.nextInterval(
+      unmarkedCore.nextInterval?.(
         { interval: 1, easeFactor: 2.5, reviewStep: 1 },
         0.9,
         {

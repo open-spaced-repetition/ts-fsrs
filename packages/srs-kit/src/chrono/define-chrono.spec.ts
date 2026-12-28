@@ -11,6 +11,7 @@ import {
   defineChrono,
   defineChronoTimeNormalizer,
 } from './index.js'
+import { numericChrono } from './presets/numeric/chrono.js'
 
 describe('defineChrono', () => {
   it('erases any chrono schema to the runtime schema shape', () => {
@@ -77,6 +78,29 @@ describe('defineChrono', () => {
       >()
     }
   )
+
+  it('types a literal reviewed time basis', () => {
+    const schema = { time: numericChrono.schema.time }
+    const rest = {
+      schema,
+      normalize: numericChrono.normalize,
+      create: numericChrono.create,
+    }
+    const reviewed = defineChrono({ ...rest, timeBasis: 'reviewed' })
+    const scheduled = defineChrono({ ...rest, timeBasis: 'scheduled' })
+    // An explicit schema infers no literal, and still takes a time basis.
+    const explicit = defineChrono<typeof schema>({
+      ...rest,
+      timeBasis: 'reviewed',
+    })
+
+    expectTypeOf(reviewed.timeBasis).toEqualTypeOf<'reviewed'>()
+    expectTypeOf(scheduled.timeBasis).toEqualTypeOf<
+      ChronoTimeBasis | undefined
+    >()
+    expectTypeOf(explicit).toEqualTypeOf(scheduled)
+    expect(explicit.timeBasis).toBe('reviewed')
+  })
 
   it('preserves schema and context inference', () => {
     const chrono = defineChrono({

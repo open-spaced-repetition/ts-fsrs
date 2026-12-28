@@ -2,7 +2,7 @@
 
 import type { AnyChrono } from '@/chrono/chrono.js'
 import type { AnyMiddleware } from '@/middleware/index.js'
-import type { AnyModel } from '@/model/model.js'
+import type { AnyMemoryModel } from '@/model/model.js'
 import { gradeSchema } from '@/primitives/rating.js'
 import { stateSchema } from '@/primitives/state.js'
 import { scheduleStatuses } from '@/primitives/status.js'
@@ -37,7 +37,7 @@ export type ParsedReviewInput = Readonly<Record<string, unknown>> & {
 }
 
 export function createSchedulerSchema(ctx: {
-  readonly model: AnyModel
+  readonly model: AnyMemoryModel
   readonly chrono: AnyChrono
   readonly middlewares: readonly AnyMiddleware[]
   readonly gradeSchema?: SRSSchema<{ input: number; output: number }>

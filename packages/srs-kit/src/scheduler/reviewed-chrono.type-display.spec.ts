@@ -195,13 +195,15 @@ describe('reviewed chrono scheduler type display', () => {
             };
         }>;
     };
-}>>`
+}> & {
+    readonly timeBasis: "reviewed";
+}>`
     )
   })
 
   it('shows the time basis the chrono declares', () => {
     expect(hover('reviewedTimeBasis')).toBe(
-      'const reviewedTimeBasis: ChronoTimeBasis | undefined'
+      'const reviewedTimeBasis: "reviewed"'
     )
   })
 

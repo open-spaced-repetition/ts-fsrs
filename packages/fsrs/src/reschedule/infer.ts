@@ -1,5 +1,5 @@
 import type {
-  AnySchedulerCore,
+  AnyMemorySchedulerCore,
   AnySchema,
   FlattenObject,
   ForwardItem,
@@ -11,36 +11,34 @@ import type {
   SchemaInput,
 } from '@open-spaced-repetition/srs-kit'
 
-export type MemoryStateOf<Scheduler extends AnySchedulerCore> = ReturnType<
-  Scheduler['model']['step']
->
+export type MemoryStateOf<Scheduler extends AnyMemorySchedulerCore> =
+  ReturnType<Scheduler['model']['step']>
 
 /** The model's `forward` result, with array results made mutable. */
-export type MemoryStatesOf<Scheduler extends AnySchedulerCore> =
+export type MemoryStatesOf<Scheduler extends AnyMemorySchedulerCore> =
   ReturnType<Scheduler['model']['forward']> extends readonly (infer State)[]
     ? State[]
     : ReturnType<Scheduler['model']['forward']>
 
-export type TimeOf<Scheduler extends AnySchedulerCore> = ReturnType<
+export type TimeOf<Scheduler extends AnyMemorySchedulerCore> = ReturnType<
   Scheduler['chrono']['now']
 >
 
-export type CardOf<Scheduler extends AnySchedulerCore> = Parameters<
+export type CardOf<Scheduler extends AnyMemorySchedulerCore> = Parameters<
   Scheduler['review']
 >[0]['card']
 
-export type RatingOf<Scheduler extends AnySchedulerCore> = SchemaInput<
+export type RatingOf<Scheduler extends AnyMemorySchedulerCore> = SchemaInput<
   Scheduler['ratings']['ratingSchema']
 >
 
-export type GradeOf<Scheduler extends AnySchedulerCore> =
+export type GradeOf<Scheduler extends AnyMemorySchedulerCore> =
   Scheduler['ratings']['grades'][number]
 
-export type ScheduleResultOf<Scheduler extends AnySchedulerCore> = ReturnType<
-  Scheduler['forward']
->[number]
+export type ScheduleResultOf<Scheduler extends AnyMemorySchedulerCore> =
+  ReturnType<Scheduler['forward']>[number]
 
-type ForwardItemOf<Scheduler extends AnySchedulerCore> = Parameters<
+type ForwardItemOf<Scheduler extends AnyMemorySchedulerCore> = Parameters<
   Scheduler['forward']
 >[0]['history'][number]
 
@@ -55,7 +53,7 @@ type ReviewInputFields<Item> = {
 
 // Any core of a union may run, so their fields intersect; one parameter per
 // core keeps a core's own union input whole.
-type IntersectCoreInputs<Scheduler extends AnySchedulerCore> = (
+type IntersectCoreInputs<Scheduler extends AnyMemorySchedulerCore> = (
   Scheduler extends unknown
     ? (input: ReviewInputFields<ForwardItemOf<Scheduler>>) => void
     : never
@@ -67,7 +65,7 @@ type IntersectCoreInputs<Scheduler extends AnySchedulerCore> = (
  * Review input fields of each scheduler history item; none add nothing, which
  * is also the branch TypeScript checks in functions generic over the scheduler.
  */
-export type ReviewInputOf<Scheduler extends AnySchedulerCore> =
+export type ReviewInputOf<Scheduler extends AnyMemorySchedulerCore> =
   IsSameType<KeysOfEach<ForwardItemOf<Scheduler>>, ForwardItemKey> extends false
     ? FlattenObject<IntersectCoreInputs<Scheduler>>
     : unknown
@@ -87,13 +85,13 @@ type IntersectSchemaInputs<Schema> = (
   ? Input
   : never
 
-type ModelReviewInputFieldsOf<Scheduler extends AnySchedulerCore> =
+type ModelReviewInputFieldsOf<Scheduler extends AnyMemorySchedulerCore> =
   IntersectSchemaInputs<
     NonNullable<Scheduler['definition']['model']['schema']['reviewInput']>
   >
 
 /** Review input fields of the model, the only ones replay reads. */
-export type ModelReviewInputOf<Scheduler extends AnySchedulerCore> =
+export type ModelReviewInputOf<Scheduler extends AnyMemorySchedulerCore> =
   IsSameType<unknown, ModelReviewInputFieldsOf<Scheduler>> extends false
     ? ModelReviewInputFieldsOf<Scheduler>
     : unknown
@@ -166,14 +164,16 @@ export interface ReplayResult<
  * arrays with one fixed-width row per review; `memoryState` is a view of the
  * last row, sharing the buffer of `memoryStates`.
  */
-export type ReplayResultOf<Scheduler extends AnySchedulerCore> = ReplayResult<
-  MemoryStatesOf<Scheduler> extends readonly unknown[]
-    ? MemoryStateOf<Scheduler>
-    : Extract<MemoryStatesOf<Scheduler>, object>,
-  MemoryStatesOf<Scheduler>
->
+export type ReplayResultOf<Scheduler extends AnyMemorySchedulerCore> =
+  ReplayResult<
+    MemoryStatesOf<Scheduler> extends readonly unknown[]
+      ? MemoryStateOf<Scheduler>
+      : Extract<MemoryStatesOf<Scheduler>, object>,
+    MemoryStatesOf<Scheduler>
+  >
 
-export type RescheduleResult<Scheduler extends AnySchedulerCore> = Prettify<{
-  readonly results: Prettify<ScheduleResultOf<Scheduler>>[]
-  readonly card: ScheduleResultOf<Scheduler>['card']
-}>
+export type RescheduleResult<Scheduler extends AnyMemorySchedulerCore> =
+  Prettify<{
+    readonly results: Prettify<ScheduleResultOf<Scheduler>>[]
+    readonly card: ScheduleResultOf<Scheduler>['card']
+  }>
