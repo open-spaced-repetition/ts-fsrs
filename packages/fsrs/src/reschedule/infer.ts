@@ -44,6 +44,8 @@ type ForwardItemOf<Scheduler extends AnySchedulerCore> = Parameters<
 
 type ForwardItemKey = keyof ForwardItem<unknown>
 
+type KeysOfEach<Item> = Item extends unknown ? keyof Item : never
+
 // Unlike `Omit`, keeps every member of a union.
 type ReviewInputFields<Item> = {
   [Key in keyof Item as Exclude<Key, ForwardItemKey>]: Item[Key]
@@ -52,13 +54,9 @@ type ReviewInputFields<Item> = {
 /**
  * Review input fields of each scheduler history item; none add nothing, which
  * is also the branch TypeScript checks in functions generic over the scheduler.
- * `Required` tells optional fields from none.
  */
 export type ReviewInputOf<Scheduler extends AnySchedulerCore> =
-  IsSameType<
-    Required<ForwardItemOf<Scheduler>>,
-    Pick<ForwardItemOf<Scheduler>, ForwardItemKey>
-  > extends false
+  IsSameType<KeysOfEach<ForwardItemOf<Scheduler>>, ForwardItemKey> extends false
     ? ReviewInputFields<ForwardItemOf<Scheduler>>
     : unknown
 

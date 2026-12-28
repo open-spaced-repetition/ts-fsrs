@@ -228,6 +228,16 @@ describe('Reschedule review input', () => {
       keyof Parameters<typeof either.replay>[0]['history'][number]
     >().toEqualTypeOf<'rating' | 'reviewTime' | 'history'>()
 
+    type RecordCore = SchedulerCore<
+      BlankSchedulerCoreEnv & {
+        readonly reviewInput: Readonly<Record<string, unknown>>
+      }
+    >
+    expectTypeOf<
+      keyof Parameters<
+        Reschedule<RecordCore>['reschedule']
+      >[0]['history'][number]
+    >().toEqualTypeOf<string | number>()
     type Either = { readonly hint: number } | HistoryInput
     type EitherCore = SchedulerCore<
       BlankSchedulerCoreEnv & { readonly reviewInput: Either }
