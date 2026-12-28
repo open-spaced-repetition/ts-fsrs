@@ -122,13 +122,33 @@ function createReader<
 /** Returns the number of entries under the same `history` key. */
 const historyCountSchema = defineSchema<
   HistoryReviewInput,
-  { readonly history: number }
+  { history: number }
 >((value) => {
   const history = isObject(value) ? value.history : undefined
   return Array.isArray(history)
     ? { value: { history: history.length } }
     : { issues: [{ message: 'Expected review history' }] }
 })
+
+/** SM-2 that lowers the ease factor by the parsed number of entries. */
+const countCore = defineScheduler({
+  model: defineModel({
+    ...SM2Model,
+    schema: { ...SM2Model.schema, reviewInput: historyCountSchema },
+    create(ctx) {
+      const core = SM2Model.create(ctx)
+      return {
+        ...core,
+        step(input) {
+          const state = core.step(input)
+          const easeFactor = state.easeFactor - input.reviewInput.history
+          return { ...state, easeFactor }
+        },
+      }
+    },
+  }),
+  chrono: dateChrono,
+}).create({ config: sm2Config })
 
 type OptionalCount = { readonly history?: number }
 
@@ -235,7 +255,9 @@ describe('review input shared by the model and middleware', () => {
       >[0]['history'][number]['reviewInput']
       schema: typeof SM2SixGradeHistoryModel.schema.reviewInput
       list: HandlerInput<typeof list>['history']
-      count: HandlerInput<typeof count>['history']
+      count: Pick<HandlerInput<typeof count>, 'history'>
+      countReview: Parameters<typeof countCore.review>[0]['history']
+      countStep: Parameters<typeof countCore.model.step>[0]['reviewInput']
       omitted: HandlerInput<typeof omitted>['history']
       hint: HandlerInput<typeof hint>['hint']
       none: keyof HandlerInput<typeof probe>
@@ -246,7 +268,10 @@ describe('review input shared by the model and middleware', () => {
       forward: Readonly<HistoryReviewInput>
       schema: typeof historyReviewInputSchema | undefined
       list: ReviewHistory
-      count: number
+      // Callers pass the list; the model and handlers read the count.
+      count: { readonly history: number }
+      countReview: ReviewHistory
+      countStep: { readonly history: number }
       omitted: number | undefined
       hint: number | undefined
       none: 'card' | 'grade' | 'desiredRetention' | 'now'
@@ -275,6 +300,10 @@ describe('review input shared by the model and middleware', () => {
     expect(result.card).not.toHaveProperty('history')
     expect(result.revlog).not.toHaveProperty('history')
     expect(core.rollback(result)).toEqual(card)
+    const good = { card: plain.newCard({ now }), grade: Rating.Good, now }
+    expect(countCore.review({ ...good, history }).card.easeFactor).toBe(
+      plain.review(good).card.easeFactor - history.length
+    )
 
     step.mockClear()
     const validate = vi.spyOn(historyReviewInputSchema['~standard'], 'validate')
@@ -391,6 +420,7 @@ describe('several review input schemas', () => {
     expect(step.mock.calls.map(([input]) => input.reviewInput)).toEqual([
       { history },
     ])
+    expectReadOnly(step.mock.calls[0][0].reviewInput)
     // Each handler reads its own output: a left-out key stays absent, other
     // schemas' fields stay out, and a handler without a schema reads the
     // merged fields.
@@ -579,7 +609,7 @@ describe('review input registration order', () => {
       conflict: { readonly history: ReviewHistory & number }
       modelAndHint: { readonly history: ReviewHistory; readonly hint?: number }
       optional: { readonly history?: ReviewHistory; readonly hint?: number }
-      modelFirstOutput: { readonly history: number | undefined }
+      modelFirstOutput: { history: number | undefined }
     }>()
 
     const card = plain.newCard({ now })

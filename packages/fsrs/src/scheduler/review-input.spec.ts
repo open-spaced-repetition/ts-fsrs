@@ -28,15 +28,22 @@ import { describe, expect, expectTypeOf, it } from 'vitest'
 type ReviewHistory = readonly { readonly rating: number }[]
 type HistoryInput = { readonly history: ReviewHistory }
 
-const historySchema = defineSchema<HistoryInput>((value) =>
-  isObject(value) && Array.isArray(value.history)
-    ? { value: { history: value.history } }
-    : { issues: [{ message: 'Expected review history' }] }
-)
-
 /** Each prior Good or Easy in a review's history adds a day of stability. */
 const passesIn = (history: ReviewHistory) =>
   history.filter((entry) => entry.rating >= Rating.Good).length
+
+/** Parses a history to its passes, keeping every object it returned. */
+const parsedPasses: { passes: number }[] = []
+const historySchema = defineSchema<HistoryInput, { passes: number }>(
+  (value) => {
+    if (!isObject(value) || !Array.isArray(value.history)) {
+      return { issues: [{ message: 'Expected review history' }] }
+    }
+    const parsed = { passes: passesIn(value.history) }
+    parsedPasses.push(parsed)
+    return { value: parsed }
+  }
+)
 
 /** FSRS-6 whose stability is the rating plus the passes in its history. */
 const historyModel = defineModel({
@@ -46,11 +53,15 @@ const historyModel = defineModel({
   create(ctx) {
     const core = FSRS6Model.create(ctx)
     const step = (
-      input: Parameters<typeof core.step>[0] & ModelReviewInput<HistoryInput>
-    ) => ({
-      ...core.step(input),
-      stability: input.rating + passesIn(input.reviewInput.history),
-    })
+      input: Parameters<typeof core.step>[0] &
+        ModelReviewInput<{ passes: number }>
+    ) => {
+      expect(Object.isFrozen(input.reviewInput)).toBe(true)
+      return {
+        ...core.step(input),
+        stability: input.rating + input.reviewInput.passes,
+      }
+    }
     return {
       ...core,
       step,
@@ -160,6 +171,8 @@ describe('Reschedule review input', () => {
     expect(replayed.memoryStates.map((state) => state.stability)).toEqual(
       stabilities
     )
+    // The model reads frozen copies, not the objects its schema returned.
+    expect(parsedPasses.some((parsed) => Object.isFrozen(parsed))).toBe(false)
   })
 
   it('validates the fields of every non-manual review', () => {
