@@ -13,6 +13,7 @@ import type {
   BoundsPrefix,
   FlattenObject,
   IsAny,
+  IsSameType,
   Prettify,
   SchemaInput,
   SchemaOutput,
@@ -75,7 +76,7 @@ export type BlankModelCoreEnv = {
   /** Grades accepted by `step` and `forward`; omitted for the default `Grade`. */
   readonly grade?: number
   /** Parsed `schema.reviewInput` fields; omitted when the model declares none. */
-  readonly reviewInput?: object
+  readonly reviewInput?: unknown
 }
 
 type ModelCoreConfig<Env extends BlankModelCoreEnv> = Env extends {
@@ -99,25 +100,34 @@ type ModelCoreGrade<Env extends BlankModelCoreEnv> =
       ? G
       : Grade
 
-// Adds nothing without `reviewInput`, keeping hovers unchanged; `any` accepts
-// any input, keeping cores that require it assignable to `AnyModelCore`.
-type ModelCoreReviewInput<Env extends BlankModelCoreEnv> =
-  IsAny<Env> extends true
-    ? any
-    : Env extends { readonly reviewInput: infer ReviewInput extends object }
-      ? IsAny<ReviewInput> extends true
-        ? any
-        : ModelReviewInput<ReviewInput>
+// Adds nothing without `reviewInput`, keeping hovers unchanged; with `any` the
+// input may carry one. In functions generic over the env, TypeScript checks
+// arguments against the last branch only, so plain inputs keep compiling.
+type ModelCoreReviewInput<Fields> =
+  IsSameType<unknown, Fields> extends false
+    ? ModelReviewInput<Extract<Fields, object>>
+    : IsAny<Fields> extends true
+      ? Partial<ModelReviewInput<any>>
       : unknown
+
+// Method parameters compare bivariantly, so models that require review input
+// stay assignable to `AnyModelCore`, whose calls are still checked.
+type ModelInputFn<Fields, Fn extends (...args: any) => unknown> =
+  IsAny<Fields> extends true
+    ? { call(...args: Parameters<Fn>): ReturnType<Fn> }['call']
+    : Fn
 
 export interface ModelCore<Env extends BlankModelCoreEnv = BlankModelCoreEnv> {
   readonly config: ModelCoreConfig<Env>
   readonly bounds: ModelBounds<Env['memoryState']>
   readonly algorithm: Env['algorithm']
-  readonly step: (
-    input: ModelStepInput<Env['memoryState'], ModelCoreGrade<Env>> &
-      ModelCoreReviewInput<Env>
-  ) => Env['memoryState']
+  readonly step: ModelInputFn<
+    Env['reviewInput'],
+    (
+      input: ModelStepInput<Env['memoryState'], ModelCoreGrade<Env>> &
+        ModelCoreReviewInput<Env['reviewInput']>
+    ) => Env['memoryState']
+  >
   readonly nextInterval: (
     memoryState: Readonly<Env['memoryState']>,
     desiredRetention: number
@@ -126,13 +136,17 @@ export interface ModelCore<Env extends BlankModelCoreEnv = BlankModelCoreEnv> {
     memoryState: Readonly<Env['memoryState']>,
     elapsedDays: number
   ) => number
-  readonly forward: (
-    input: ModelForwardInput<
-      Env['memoryState'],
-      ModelCoreGrade<Env>,
-      ModelReview<ModelCoreGrade<Env>> & ModelCoreReviewInput<Env>
-    >
-  ) => ModelForwardResult<Env>
+  readonly forward: ModelInputFn<
+    Env['reviewInput'],
+    (
+      input: ModelForwardInput<
+        Env['memoryState'],
+        ModelCoreGrade<Env>,
+        ModelReview<ModelCoreGrade<Env>> &
+          ModelCoreReviewInput<Env['reviewInput']>
+      >
+    ) => ModelForwardResult<Env>
+  >
 }
 
 export type AnyModelCore = ModelCore<any>

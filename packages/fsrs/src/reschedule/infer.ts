@@ -38,17 +38,29 @@ export type ScheduleResultOf<Scheduler extends AnySchedulerCore> = ReturnType<
   Scheduler['forward']
 >[number]
 
-type ForwardItemFieldsOf<Scheduler extends AnySchedulerCore> = Omit<
-  Parameters<Scheduler['forward']>[0]['history'][number],
-  'rating' | 'reviewTime'
->
+type ForwardItemOf<Scheduler extends AnySchedulerCore> = Parameters<
+  Scheduler['forward']
+>[0]['history'][number]
 
-/** Review input fields of each scheduler history item; none add nothing. */
-export type ReviewInputOf<Scheduler extends AnySchedulerCore> = [
-  keyof ForwardItemFieldsOf<Scheduler>,
-] extends [never]
-  ? unknown
-  : ForwardItemFieldsOf<Scheduler>
+type ForwardItemKey = keyof ForwardItem<unknown>
+
+// Unlike `Omit`, keeps every member of a union.
+type ReviewInputFields<Item> = {
+  [Key in keyof Item as Exclude<Key, ForwardItemKey>]: Item[Key]
+} & {}
+
+/**
+ * Review input fields of each scheduler history item; none add nothing, which
+ * is also the branch TypeScript checks in functions generic over the scheduler.
+ * `Required` tells optional fields from none.
+ */
+export type ReviewInputOf<Scheduler extends AnySchedulerCore> =
+  IsSameType<
+    Required<ForwardItemOf<Scheduler>>,
+    Pick<ForwardItemOf<Scheduler>, ForwardItemKey>
+  > extends false
+    ? ReviewInputFields<ForwardItemOf<Scheduler>>
+    : unknown
 
 type ModelReviewInputFieldsOf<Scheduler extends AnySchedulerCore> = SchemaInput<
   NonNullable<Scheduler['definition']['model']['schema']['reviewInput']>

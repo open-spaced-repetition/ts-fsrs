@@ -4,8 +4,13 @@ import {
   type AnyMiddleware,
   defineMiddleware,
   type ReviewCandidateContext,
+  type ReviewMiddlewareContext,
 } from '@/middleware/index.js'
-import { defineModel, type ModelStepInput } from '@/model/index.js'
+import {
+  type AnyModelCore,
+  defineModel,
+  type ModelStepInput,
+} from '@/model/index.js'
 import {
   SM2_DEFAULT_WEIGHTS,
   SM2Model,
@@ -36,7 +41,11 @@ import {
 } from '@/schema/index.js'
 import { defineScheduler } from './define-scheduler.js'
 import type { SchedulerEnvFor, SchedulerReviewInputOf } from './infer.js'
-import type { BlankSchedulerEnv, SchedulerCreate } from './scheduler.js'
+import type {
+  AnySchedulerCore,
+  BlankSchedulerEnv,
+  SchedulerCreate,
+} from './scheduler.js'
 
 const now = new Date('2026-01-01T00:00:00Z')
 const dayAfter = (days: number) => new Date(now.getTime() + days * 86_400_000)
@@ -176,6 +185,13 @@ const stepAllGradesMiddleware = defineMiddleware({
 type HandlerInput<MW extends AnyMiddleware> = Parameters<
   NonNullable<NonNullable<MW['handlers']>['review']>
 >[0]['input']
+
+type InputKeys<Core extends AnySchedulerCore> = {
+  review: keyof Parameters<Core['review']>[0]
+  preview: keyof Parameters<Core['preview']>[0]
+  forward: keyof Parameters<Core['forward']>[0]['history'][number]
+  nextInterval: keyof Parameters<Core['nextInterval']>[2]
+}
 
 describe('review input shared by the model and middleware', () => {
   it('intersects inputs across envs and keeps unions within each schema', () => {
@@ -639,18 +655,27 @@ describe('review input registration order', () => {
 describe('without review input', () => {
   it('keeps inputs and steps unchanged, and old models free of fields', () => {
     const step = vi.spyOn(plain.model, 'step')
-    expectTypeOf<{
-      review: keyof Parameters<typeof plain.review>[0]
-      preview: keyof Parameters<typeof plain.preview>[0]
-      forward: keyof Parameters<typeof plain.forward>[0]['history'][number]
-      nextInterval: keyof Parameters<typeof plain.nextInterval>[2]
-      step: Parameters<typeof plain.model.step>[0]
-    }>().toEqualTypeOf<{
+    type PlainKeys = {
       review: 'card' | 'grade' | 'now'
       preview: 'card' | 'now'
       forward: 'rating' | 'reviewTime'
       nextInterval: 'card' | 'grade' | 'elapsedDays'
+    }
+    expectTypeOf<InputKeys<typeof plain>>().toEqualTypeOf<PlainKeys>()
+    // Calls through a core of unknown env stay checked, `ctx.instance` included.
+    expectTypeOf<
+      InputKeys<AnySchedulerCore | ReviewMiddlewareContext['instance']>
+    >().toEqualTypeOf<PlainKeys>()
+    expectTypeOf<{
+      step: Parameters<typeof plain.model.step>[0]
+      anyStep: keyof Parameters<AnyModelCore['step']>[0]
+      anyForward: keyof Parameters<
+        AnyModelCore['forward']
+      >[0]['history'][number]
+    }>().toEqualTypeOf<{
       step: ModelStepInput<SM2State>
+      anyStep: keyof ModelStepInput<SM2State> | 'reviewInput'
+      anyForward: 'rating' | 'deltaT' | 'reviewInput'
     }>()
     expect(base.schema.reviewInput).toBeUndefined()
     const card = plain.newCard({ now })

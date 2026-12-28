@@ -5,8 +5,9 @@ import {
   defineMiddleware,
   schedulerStatsMiddleware,
 } from '@/middleware/index.js'
-import type { AnyModel } from '@/model/index.js'
+import type { AnyModel, BlankModelCoreEnv, ModelCore } from '@/model/index.js'
 import { SM2_DEFAULT_WEIGHTS, SM2Model } from '@/model/sm2.test.js'
+import type { Grade } from '@/primitives/rating.js'
 import { defineSchema, isObject } from '@/schema/index.js'
 import {
   defineStringFieldOutputSchema,
@@ -115,8 +116,14 @@ export const coreOfEnv = <Env extends BlankSchedulerEnv>(
 
 export const reviewWith = <Env extends BlankSchedulerCoreEnv>(
   core: SchedulerCore<Env>,
-  input: Parameters<typeof core.review>[0]
-) => core.review(input)
+  card: Env['card']['input'],
+  grade: Grade
+) => core.review({ card, grade })
+
+export const stepWith = <Env extends BlankModelCoreEnv>(
+  core: ModelCore<Env>,
+  memoryState: Env['memoryState']
+) => core.step({ memoryState, rating: 3 as never, elapsedDays: 1 })
 
 export const partsOfEnv = <Env extends BlankSchedulerEnv>(
   scheduler: CustomScheduler<string, Env>

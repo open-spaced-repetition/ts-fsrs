@@ -4,7 +4,7 @@ import { dateChrono } from '@/chrono/presets/date/chrono.js'
 import { temporalInstantChrono } from '@/chrono/presets/temporal-instant/chrono.js'
 import { defineMiddleware } from '@/middleware/index.js'
 import { schedulerStatsMiddleware } from '@/middleware/stats/index.js'
-import { SM2Model } from '@/model/sm2.test.js'
+import { SM2Model, type SM2State } from '@/model/sm2.test.js'
 import { type Grade, Rating, State } from '@/primitives/index.js'
 import {
   defineSchema,
@@ -43,6 +43,7 @@ import {
   sourceConfigSchema,
   sourceMiddleware,
   statusMiddleware,
+  stepWith,
 } from './scheduler.test.js'
 
 const scheduler = createSM2NumericScheduler().use(schedulerStatsMiddleware)
@@ -1014,11 +1015,10 @@ describe('defineScheduler', () => {
       expectTypeOf(ofModel.core).toEqualTypeOf(baseCore)
       expectTypeOf(ofModel.card).toEqualTypeOf(card)
       expectTypeOf(partsOfEnv(base).card).toEqualTypeOf(card)
-      expectTypeOf(reviewWith(baseCore, { card, grade: 3 }).card).toEqualTypeOf(
-        card
-      )
+      expectTypeOf(reviewWith(baseCore, card, 3).card).toEqualTypeOf(card)
       // @ts-expect-error The caller passes a grade outside the scale.
-      reviewWith(baseCore, { card, grade: 5 })
+      reviewWith(baseCore, card, 5)
+      expectTypeOf(stepWith(baseCore.model, card)).toEqualTypeOf<SM2State>()
     }
     expect(calls).toBeTypeOf('function')
   })

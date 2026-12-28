@@ -2,10 +2,13 @@ import {
   type AnyModel,
   type AnyModelCore,
   type AnySchedulerCore,
+  type BlankSchedulerCoreEnv,
   defineSchema,
+  type ForwardItem,
   isFiniteNumber,
   isObject,
   type ModelReviewInput,
+  type SchedulerCore,
   type SchedulerDefinition,
 } from '@open-spaced-repetition/srs-kit'
 import {
@@ -202,6 +205,19 @@ describe('Reschedule review input', () => {
       Parameters<typeof hinted.reschedule>[0]['history'][number]['hint']
     >().toEqualTypeOf<number>()
 
+    type Either = { readonly hint: number } | HistoryInput
+    type EitherCore = SchedulerCore<
+      BlankSchedulerCoreEnv & { readonly reviewInput: Either }
+    >
+    expectTypeOf<
+      Parameters<Reschedule<EitherCore>['reschedule']>[0]['history'][number]
+    >().toExtend<Either>()
+    // Functions generic over the env still build plain reviews themselves.
+    const rescheduleWith = <Env extends BlankSchedulerCoreEnv>(
+      core: SchedulerCore<Env>,
+      history: readonly ForwardItem<Env['chrono']>[]
+    ) => new Reschedule(core).reschedule({ history })
+
     const reviews = [
       { rating: Rating.Good, reviewTime: dayAfter(3), hint: 3 },
       { rating: Rating.Hard, reviewTime: dayAfter(0), hint: 1 },
@@ -213,7 +229,7 @@ describe('Reschedule review input', () => {
       reviewTime: dayAfter(3),
       hint: 3,
     })
-    expect(results).toEqual(plain.reschedule({ history: reviews }).results)
+    expect(results).toEqual(rescheduleWith(plain.scheduler, reviews).results)
     expect(results.every((result) => !('hint' in result.card))).toBe(true)
     expect(hinted.replay({ history: reviews })).toEqual(
       plain.replay({ history: reviews })

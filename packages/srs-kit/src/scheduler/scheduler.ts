@@ -125,21 +125,25 @@ export type BlankSchedulerCoreEnv = {
   readonly rating?: number
   readonly preview?: number
   /** Review input fields accepted next to the card; omitted when none. */
-  readonly reviewInput?: object
+  readonly reviewInput?: unknown
   /** The definition, kept concrete when the model reads review input. */
   readonly definition?: SchedulerDefinition
 }
 
-// Adds the env's review input fields to a scheduler input. An `any` env takes
-// any input, so cores requiring fields stay assignable to `AnySchedulerCore`.
-type SchedulerReviewInputArg<Env extends BlankSchedulerCoreEnv, Base> =
-  IsAny<Env> extends true
-    ? any
-    : Env extends { readonly reviewInput: infer Fields extends object }
-      ? IsAny<Fields> extends true
-        ? Base
-        : FlattenObject<Base & Fields>
-      : Base
+// Adds the env's `reviewInput`, `unknown` when it has none, to a scheduler
+// input. In functions generic over the env, TypeScript checks arguments against
+// the last branch only, so callers without review input keep compiling.
+type SchedulerReviewInputArg<Fields, Base> =
+  IsSameType<unknown, Fields> extends false
+    ? FlattenObject<Base & Fields>
+    : Base
+
+// Method parameters compare bivariantly, so cores that require fields stay
+// assignable to `AnySchedulerCore`, whose calls are still checked.
+type SchedulerInputFn<Fields, Fn extends (...args: any) => unknown> =
+  IsAny<Fields> extends true
+    ? { call(...args: Parameters<Fn>): ReturnType<Fn> }['call']
+    : Fn
 
 type SchedulerCoreDefinition<Env extends BlankSchedulerCoreEnv> = Env extends {
   readonly definition: infer Definition extends SchedulerDefinition
@@ -224,17 +228,20 @@ export interface SchedulerCore<
     : never
   readonly config: Readonly<Env['config']>
   readonly newCard: SchedulerNewCardFn<Env>
-  readonly forward: (
-    input: SchedulerForwardInput<
-      Env['chrono'],
-      Env['card']['input'],
-      SchedulerCoreInputGrade<Env>,
-      SchedulerReviewInputArg<
-        Env,
-        ForwardItem<Env['chrono'], SchedulerCoreInputGrade<Env>>
+  readonly forward: SchedulerInputFn<
+    Env['reviewInput'],
+    (
+      input: SchedulerForwardInput<
+        Env['chrono'],
+        Env['card']['input'],
+        SchedulerCoreInputGrade<Env>,
+        SchedulerReviewInputArg<
+          Env['reviewInput'],
+          ForwardItem<Env['chrono'], SchedulerCoreInputGrade<Env>>
+        >
       >
-    >
-  ) => ScheduleResult<Env['card']['output'], Env['revlog']['output']>[]
+    ) => ScheduleResult<Env['card']['output'], Env['revlog']['output']>[]
+  >
   readonly forget: (input: {
     readonly card: Env['card']['input']
     readonly now?: Env['chrono']
@@ -243,38 +250,47 @@ export interface SchedulerCore<
    * Resolves the interval policy from an already computed post-rating state.
    * Runs nextInterval handlers only; does not advance the card or chronology.
    */
-  readonly nextInterval: (
-    memoryState: Parameters<M['nextInterval']>[0],
-    desiredRetention: number,
-    context: SchedulerReviewInputArg<
-      Env,
-      SchedulerNextIntervalContext<
-        Env['card']['input'],
-        SchedulerCoreInputGrade<Env>
+  readonly nextInterval: SchedulerInputFn<
+    Env['reviewInput'],
+    (
+      memoryState: Parameters<M['nextInterval']>[0],
+      desiredRetention: number,
+      context: SchedulerReviewInputArg<
+        Env['reviewInput'],
+        SchedulerNextIntervalContext<
+          Env['card']['input'],
+          SchedulerCoreInputGrade<Env>
+        >
       >
+    ) => number
+  >
+  readonly review: SchedulerInputFn<
+    Env['reviewInput'],
+    (
+      input: SchedulerReviewInputArg<
+        Env['reviewInput'],
+        {
+          readonly card: Env['card']['input']
+          readonly grade: SchedulerCoreInputGrade<Env>
+          readonly now?: Env['chrono']
+        }
+      >
+    ) => ScheduleResult<Env['card']['output'], Env['revlog']['output']>
+  >
+  readonly preview: SchedulerInputFn<
+    Env['reviewInput'],
+    (
+      input: SchedulerReviewInputArg<
+        Env['reviewInput'],
+        {
+          readonly card: Env['card']['input']
+          readonly now?: Env['chrono']
+        }
+      >
+    ) => PreviewResultFor<
+      ScheduleResult<Env['card']['output'], Env['revlog']['output']>,
+      SchedulerEnvPreviewGrade<Env>
     >
-  ) => number
-  readonly review: (
-    input: SchedulerReviewInputArg<
-      Env,
-      {
-        readonly card: Env['card']['input']
-        readonly grade: SchedulerCoreInputGrade<Env>
-        readonly now?: Env['chrono']
-      }
-    >
-  ) => ScheduleResult<Env['card']['output'], Env['revlog']['output']>
-  readonly preview: (
-    input: SchedulerReviewInputArg<
-      Env,
-      {
-        readonly card: Env['card']['input']
-        readonly now?: Env['chrono']
-      }
-    >
-  ) => PreviewResultFor<
-    ScheduleResult<Env['card']['output'], Env['revlog']['output']>,
-    SchedulerEnvPreviewGrade<Env>
   >
   readonly rollback: (input: {
     readonly card: Env['card']['output']
