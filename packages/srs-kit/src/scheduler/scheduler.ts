@@ -187,12 +187,15 @@ export interface SchedulerCore<
   readonly chrono: C
   readonly definition: SchedulerDefinition
   // One per env of a union, so that `manual` excludes only its own grades.
+  // `Readonly<>` makes TS 5 compare members, so it accepts narrower ratings.
   readonly ratings: Env extends unknown
-    ? SchedulerRatings<
-        SchedulerEnvGrade<Env>,
-        SchedulerEnvRating<Env>,
-        SchedulerEnvPreviewGrade<Env>
-      >
+    ? IsAny<Env> extends true
+      ? Readonly<SchedulerRatings>
+      : SchedulerRatings<
+          SchedulerEnvGrade<Env>,
+          SchedulerEnvRating<Env>,
+          SchedulerEnvPreviewGrade<Env>
+        >
     : never
   readonly config: Readonly<Env['config']>
   readonly newCard: SchedulerNewCardFn<Env>
