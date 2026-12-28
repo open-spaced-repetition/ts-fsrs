@@ -10,6 +10,7 @@ import {
   type ModelReviewInput,
   type SchedulerCore,
   type SchedulerDefinition,
+  type SchedulerReviewInputOf,
 } from '@open-spaced-repetition/srs-kit'
 import {
   dateChrono,
@@ -236,7 +237,7 @@ describe('Reschedule review input', () => {
     )
   })
 
-  it('accepts cores with required review input as AnySchedulerCore', () => {
+  it('keeps review input across copies of the srs-kit types', () => {
     // ts-fsrs bundles its own copy of the srs-kit declarations, so a core built
     // with the other copy is compared with `AnySchedulerCore` member by member,
     // and strict function types check each parameter.
@@ -252,5 +253,20 @@ describe('Reschedule review input', () => {
       typeof historySchema | undefined
     >()
     expectTypeOf(middlewareOnly.definition).toEqualTypeOf<SchedulerDefinition>()
+    // A model built with the other copy shares no declaration with `Model`.
+    const { name, schema, defaultValue, create } = historyModel
+    const foreignModel = {
+      name,
+      schema: { ...schema },
+      defaultValue,
+      create: (ctx: Parameters<typeof create>[0]) => create(ctx),
+    }
+    const foreign = defineScheduler({ model: foreignModel, chrono: dateChrono })
+    expectTypeOf<
+      SchedulerReviewInputOf<typeof foreign>
+    >().toEqualTypeOf<HistoryInput>()
+    expectTypeOf<
+      ReturnType<typeof foreign.create>['definition']
+    >().toEqualTypeOf<SchedulerDefinition<typeof foreignModel>>()
   })
 })

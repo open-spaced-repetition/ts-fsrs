@@ -2,7 +2,7 @@
 
 import type { AnyChrono, AnyChronoCore } from '@/chrono/chrono.js'
 import type { AnyMiddleware } from '@/middleware/index.js'
-import type { AnyModel, AnyModelCore, Model } from '@/model/model.js'
+import type { AnyModel, AnyModelCore } from '@/model/model.js'
 import type { Grade, Rating } from '@/primitives/rating.js'
 import type {
   AnyObjectSchema,
@@ -26,7 +26,7 @@ import type {
   SchedulerCoreFields,
   SchedulerRevlogCoreFields,
 } from './fields.js'
-import type { ExtendSchedulerEnv } from './infer.js'
+import type { ExtendSchedulerEnv, SchedulerEnvFor } from './infer.js'
 import type { SchedulerRatings } from './ratings.js'
 
 // ==========
@@ -425,10 +425,8 @@ type SchedulerCoreReviewInputEnv<Env> = UnionToIntersection<
 // Carries a concrete model that declares `schema.reviewInput`; adds nothing
 // otherwise, keeping hovers unchanged.
 type SchedulerCoreDefinitionEnv<M extends AnyModel> =
-  M extends Model<infer ModelEnv>
-    ? ModelEnv extends { readonly reviewInput: AnySchema }
-      ? { readonly definition: SchedulerDefinition<M> }
-      : unknown
+  SchedulerEnvFor<M, AnyChrono, []> extends { readonly reviewInput: AnySchema }
+    ? { readonly definition: SchedulerDefinition<M> }
     : unknown
 
 export type SchedulerDefaultValueContext<Env extends BlankSchedulerEnv> =

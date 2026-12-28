@@ -24,6 +24,7 @@ import type { AnyModel, Model } from '@/model/model.js'
 import type { Grade } from '@/primitives/rating.js'
 import type { ScheduleStatus } from '@/primitives/status.js'
 import type {
+  AnyReviewInputSchema,
   AnySchema,
   Assign,
   AssignFields,
@@ -164,18 +165,27 @@ type ExtendSchedulerCardInitSchema<
       }>
     : Env['cardInitInput']
 
-/** The model's `reviewInput` as a scheduler env; adds nothing without one. */
-type ModelReviewInputEnv<M extends AnyModel> =
-  M extends Model<infer Env>
-    ? Env extends { readonly reviewInput: infer Schema extends AnySchema }
-      ? {
+/**
+ * The model's `reviewInput` as a scheduler env; adds nothing without one or
+ * for `AnyModel`. Read from `schema`, as `Model<infer Env>` loses it for a
+ * model defined with another copy of these types.
+ */
+type ModelReviewInputEnv<M extends AnyModel> = M extends {
+  readonly schema: {
+    readonly reviewInput?: infer Schema extends AnySchema | undefined
+  }
+}
+  ? [Schema] extends [undefined]
+    ? unknown
+    : AnyReviewInputSchema extends Schema
+      ? unknown
+      : {
           readonly reviewInput: SRSSchema<{
-            input: SchemaInput<Schema>
-            output: SchemaOutput<Schema>
+            input: SchemaInput<NonNullable<Schema>>
+            output: SchemaOutput<NonNullable<Schema>>
           }>
         }
-      : unknown
-    : unknown
+  : unknown
 
 // Every schema validates the same raw input, so input fields intersect; one
 // parameter per schema keeps a schema's own union or `unknown` input whole.
