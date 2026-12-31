@@ -131,6 +131,10 @@ describe('Reschedule review input', () => {
   })
     .use(createHintMiddleware(hints))
     .create({ config })
+  const historyOnly = defineScheduler({
+    model: historyModel,
+    chrono: dateChrono,
+  }).create({ config })
 
   it('passes each review its fields; replay reads only the model ones', () => {
     hints.length = 0
@@ -197,6 +201,25 @@ describe('Reschedule review input', () => {
         history: reviews.map((review) => ({ ...review, history: [] })),
       })
     ).toThrow('Expected hint')
+
+    // A core picked at run time needs the fields of every core it may be.
+    const pick = (withHistory: boolean) =>
+      new Reschedule(withHistory ? historyOnly : middlewareOnly)
+    const hinted = reviews.map((review) => ({ ...review, hint: 1 }))
+    // @ts-expect-error one of the cores requires history
+    expect(() => pick(true).reschedule({ history: hinted })).toThrow(
+      'Expected review history'
+    )
+    // @ts-expect-error one of the models requires history
+    expect(() => pick(true).replay({ history: hinted })).toThrow(
+      'Expected review history'
+    )
+    pick(true).reschedule({
+      history: [{ rating: Rating.Good, reviewTime: now, history: [], hint: 1 }],
+    })
+    pick(true).replay({
+      history: [{ rating: Rating.Good, reviewTime: now, history: [] }],
+    })
   })
 
   it('types items from the schemas each path reads', () => {
@@ -244,6 +267,23 @@ describe('Reschedule review input', () => {
     expectTypeOf<
       Parameters<Reschedule<typeof both>['replay']>[0]['history'][number]
     >().toExtend<HistoryInput & { readonly hint: number }>()
+    // A model's own union input stays a union: either member replays.
+    const eitherInputModel = defineModel({
+      ...FSRS6Model,
+      schema: {
+        ...FSRS6Model.schema,
+        reviewInput: defineSchema<{ readonly hint: number } | HistoryInput>(
+          () => ({ issues: [] })
+        ),
+      },
+    })
+    const eitherInput = defineScheduler({
+      model: eitherInputModel,
+      chrono: dateChrono,
+    }).create({ config })
+    expectTypeOf<ForwardItem<Date> & { readonly hint: number }>().toExtend<
+      Parameters<Reschedule<typeof eitherInput>['replay']>[0]['history'][number]
+    >()
     // Functions generic over the env still replay plain reviews.
     const replayWith = <Env extends BlankSchedulerCoreEnv>(
       core: SchedulerCore<Env>,
@@ -278,6 +318,11 @@ describe('Reschedule review input', () => {
     expectTypeOf<
       Parameters<Reschedule<EitherCore>['reschedule']>[0]['history'][number]
     >().toExtend<Either>()
+    expectTypeOf<ForwardItem<Date> & { readonly hint: number }>().toExtend<
+      Parameters<
+        Reschedule<EitherCore | typeof middlewareOnly>['reschedule']
+      >[0]['history'][number]
+    >()
     // Functions generic over the env still build plain reviews themselves.
     const rescheduleWith = <Env extends BlankSchedulerCoreEnv>(
       core: SchedulerCore<Env>,
