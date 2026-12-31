@@ -4,8 +4,7 @@ export type RevlogTrainingConfig = {
 }
 
 export type RevlogTrainingConfigError =
-  | 'invalid-next-day-start'
-  | 'invalid-timezone'
+  'invalid-next-day-start' | 'invalid-timezone'
 
 export type RevlogTrainingConfigValidation =
   | { readonly config: RevlogTrainingConfig; readonly ok: true }

@@ -75,12 +75,7 @@ function createRuntimeDefaultSchedulerDefinition(
 }
 
 export type DefaultSchedulerVersion =
-  | 'FSRS-3'
-  | 'FSRS-4'
-  | 'FSRS-4.5'
-  | 'FSRS-5'
-  | 'FSRS-6'
-  | 'FSRS-7'
+  'FSRS-3' | 'FSRS-4' | 'FSRS-4.5' | 'FSRS-5' | 'FSRS-6' | 'FSRS-7'
 
 type MigrateParameters = (
   parameters?: number[],
