@@ -263,6 +263,9 @@ describe('review input shared by the model and middleware', () => {
     expectTypeOf<Review<EnvOf<typeof SM2Model, [typeof either]>>>().toExtend<
       HistoryReviewInput | Boost
     >()
+    expectTypeOf<HandlerInput<typeof either>>().toExtend<
+      HistoryReviewInput | Boost
+    >()
   })
 
   it('reads it in every call, parsed once, validated first, never stored', () => {

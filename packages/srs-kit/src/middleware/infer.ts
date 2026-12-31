@@ -60,7 +60,7 @@ export type MiddlewareReviewInputOf<
 /** Declared review input fields on `ctx.input`; none or `any` add nothing. */
 export type MiddlewareContextReviewInput<Env extends MiddlewareEnv> =
   MiddlewareReviewInputOf<Env> extends infer Fields
-    ? [keyof Fields] extends [never]
+    ? [Fields extends unknown ? keyof Fields : never] extends [never]
       ? unknown
       : IsAny<Fields> extends true
         ? unknown
