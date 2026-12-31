@@ -21,6 +21,7 @@ import type {
   SchedulerConfigOutputOf,
 } from './infer.js'
 import type {
+  AnySchedulerCore,
   SchedulerCore,
   SchedulerDefaultValue,
   SchedulerNewCardFn,
@@ -296,6 +297,8 @@ const sixGradePreview = sixGradeCore.preview({
   card: sixGradeCore.newCard({ now: 0 }),
   now: 0,
 })
+
+const ratingsOf = (core: AnySchedulerCore) => core.ratings
 
 const historyCore = defineScheduler({
   model: SM2SixGradeHistoryModel,
@@ -1078,6 +1081,13 @@ ${use}`
         ),
       ],
     ])
+  })
+
+  // TS 5 needs this form, but the tests do not run TS 5.
+  it('shows the ratings of an any env as a Readonly copy', () => {
+    expect(quickInfoAt(service, SELF, 'core.ratings')).toBe(
+      '(property) SchedulerCore<any, AnyModelCore, AnyChronoCore>.ratings: Readonly<SchedulerRatings<number, number, number>>'
+    )
   })
 
   it('emits valid declarations for generic callers', () => {
