@@ -27,7 +27,7 @@ import schedulerCode from '@/snippets/run-code/api/ts-fsrs/scheduler.ts?raw'
 
 `forward()` には `history` を時刻順に渡してください。モデルやミドルウェアのコールバック内も含め、`forward()` が戻るまで配列とその要素を変更しないでください。
 
-## レビューごとの追加登録入力（`reviewInput`）
+## レビューごとの追加入力（`reviewInput`）
 
 モデルまたはいずれかのミドルウェアが `schema.reviewInput` を宣言している場合、`review` と `preview` では入力オブジェクトのプロパティとして渡し（`card`・`grade`・`now` と並列。`preview` は一度だけパースして全候補グレード間で共有）、単独の `nextInterval` では**第 3 引数**に渡し、`forward` では**各 `history` 項目**に明示的に渡します。`newCard`・`forget`・`rollback` は `reviewInput` を受け付けません。
 

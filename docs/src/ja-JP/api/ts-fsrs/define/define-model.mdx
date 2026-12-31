@@ -22,7 +22,7 @@ defineModel(definition): Model
 
 **戻り値** — `defineScheduler({ model, chrono })` の `model` として渡す `Model`。
 
-## レビューごとの追加登録入力（`schema.reviewInput`）
+## レビューごとの追加入力（`schema.reviewInput`）
 
 省略可能な `schema.reviewInput` を宣言すると、スケジューラ呼び出し時に `card` や `grade` と並列で渡される一時的な入力フィールドを受け取れます（予約済みコアキー `card`・`grade`・`now`・`desiredRetention`・`rating`・`reviewTime`・`elapsedDays` は定義不可）。これらのフィールドはカードや revlog に自動保存されません。モデルが `schema.reviewInput` を宣言している場合に限り、`model.step` に凍結された `reviewInput`（1 回の `review` / `preview` 呼び出しの全グレード間で共有）が渡され、`model.forward` の各履歴項目にも `reviewInput` が含まれます。
 
