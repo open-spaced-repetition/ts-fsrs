@@ -147,8 +147,7 @@ export type IntersectAssign<TLeft, TRight> = TLeft extends any
   : never
 
 export type Constrain<T, TConstraint, TDefault = TConstraint> =
-  | (T extends TConstraint ? T : never)
-  | TDefault
+  (T extends TConstraint ? T : never) | TDefault
 
 export type FirstChar<S extends string> = S extends `${infer C}${string}`
   ? C
