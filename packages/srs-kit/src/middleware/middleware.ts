@@ -5,6 +5,7 @@ import type { ScheduleStatus } from '@/primitives/status.js'
 import type { AnySchedulerCore } from '@/scheduler/scheduler.js'
 import type {
   AnyObjectSchema,
+  AnyReviewInputSchema,
   Assign,
   Constrain,
   EmptyPart,
@@ -15,6 +16,7 @@ import type {
   MiddlewareCardInitInputOf,
   MiddlewareContextConfig,
   MiddlewareContextObjectOf,
+  MiddlewareContextReviewInput,
   MiddlewareEnv,
   MiddlewareResultObjectOf,
   MiddlewareSchemaOf,
@@ -74,12 +76,13 @@ export interface NextIntervalMiddlewareContext<
   Env extends MiddlewareEnv = MiddlewareEnv,
 > extends MiddlewareContextBase<Env> {
   readonly instance: AnySchedulerCore
+  /** Also carries the declared `schema.reviewInput` fields, read-only. */
   readonly input: {
     readonly card: MiddlewareContextObjectOf<Env, 'card'>
     readonly grade: Grade
     /** Explicit retention supplied to a standalone interval query. */
     readonly desiredRetention?: number
-  }
+  } & MiddlewareContextReviewInput<Env>
   readonly elapsedDays: number
   scheduledDays: number | undefined
   readonly candidate: ReviewCandidateContext
@@ -143,6 +146,12 @@ export interface Middleware<
   readonly schema?: {
     readonly config?: Env['config']
     readonly cardInitInput?: Env['cardInitInput']
+    /**
+     * Extra fields read next to the card and grade of scheduler inputs. The
+     * schema receives the whole input and returns only its own fields, which
+     * handlers read from `ctx.input`; never stored on the card or revlog.
+     */
+    readonly reviewInput?: Env['reviewInput']
     readonly card?: Env['card']
     readonly revlog?: Env['revlog']
   }
@@ -176,7 +185,9 @@ export type AnyMiddleware = Middleware<any, any>
 type MiddlewareDefinitionSchema = Pick<
   MiddlewareEnv,
   'config' | 'cardInitInput' | 'card' | 'revlog'
->
+> & {
+  readonly reviewInput?: AnyReviewInputSchema
+}
 
 type MiddlewareStatusEnv<Status extends string> = [Status] extends [never]
   ? EmptyPart

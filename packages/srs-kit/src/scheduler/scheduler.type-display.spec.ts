@@ -10,6 +10,7 @@ import {
   SM2_SIX_GRADE_DEFAULT_WEIGHTS,
   SM2SixGradeModel,
 } from '@/model/sm2-six-grade.test.js'
+import { SM2SixGradeHistoryModel } from '@/model/sm2-six-grade-history.test.js'
 import type { Grade } from '@/primitives/rating.js'
 import type { Mutable, SRSSchema } from '@/schema/index.js'
 import { defineStringFieldOutputSchema } from '@/schema/string-field.test.js'
@@ -298,6 +299,12 @@ const sixGradePreview = sixGradeCore.preview({
 })
 
 const ratingsOf = (core: AnySchedulerCore) => core.ratings
+
+const historyCore = defineScheduler({
+  model: SM2SixGradeHistoryModel,
+  chrono: numericChrono,
+}).create({ config: { weights: SM2_SIX_GRADE_DEFAULT_WEIGHTS } })
+type HistoryReviewInput = Parameters<typeof historyCore.review>[0]
 
 const SELF = 'src/scheduler/scheduler.type-display.spec.ts'
 
@@ -1091,5 +1098,23 @@ ${use}`
     expect(errorsOf(declaration, text)).toEqual([])
     // The type arguments of import("...").X<...> are not checked.
     expect(text).not.toMatch(/\b(Left|Right)\b/)
+  })
+
+  // Queried last so its types cannot reorder the hovers above.
+  it('flattens review input fields next to the card and grade', () => {
+    expect(
+      quickInfoAt(service, SELF, 'HistoryReviewInput')
+    ).toBe(`type HistoryReviewInput = {
+    readonly card: {
+        readonly interval: number;
+        readonly easeFactor: number;
+        readonly reviewStep: number;
+        readonly state: State;
+        readonly scheduleStatus: "new" | "learning" | "review";
+    };
+    readonly grade: 0 | 1 | 2 | 3 | 4 | 5;
+    readonly now?: number | undefined;
+    readonly history: ReviewHistory;
+}`)
   })
 }, 60_000)

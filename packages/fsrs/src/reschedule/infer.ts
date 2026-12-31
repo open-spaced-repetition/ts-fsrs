@@ -2,6 +2,7 @@ import type {
   AnySchedulerCore,
   ForwardItem,
   Grade,
+  IsAny,
   IsSameType,
   Prettify,
   Rating,
@@ -37,6 +38,40 @@ export type ScheduleResultOf<Scheduler extends AnySchedulerCore> = ReturnType<
   Scheduler['forward']
 >[number]
 
+type ForwardItemOf<Scheduler extends AnySchedulerCore> = Parameters<
+  Scheduler['forward']
+>[0]['history'][number]
+
+type ForwardItemKey = keyof ForwardItem<unknown>
+
+type KeysOfEach<Item> = Item extends unknown ? keyof Item : never
+
+// Unlike `Omit`, keeps every member of a union.
+type ReviewInputFields<Item> = {
+  [Key in keyof Item as Exclude<Key, ForwardItemKey>]: Item[Key]
+} & {}
+
+/**
+ * Review input fields of each scheduler history item; none add nothing, which
+ * is also the branch TypeScript checks in functions generic over the scheduler.
+ */
+export type ReviewInputOf<Scheduler extends AnySchedulerCore> =
+  IsSameType<KeysOfEach<ForwardItemOf<Scheduler>>, ForwardItemKey> extends false
+    ? ReviewInputFields<ForwardItemOf<Scheduler>>
+    : unknown
+
+type ModelReviewInputFieldsOf<Scheduler extends AnySchedulerCore> = SchemaInput<
+  NonNullable<Scheduler['definition']['model']['schema']['reviewInput']>
+>
+
+/** Review input fields of the model, the only ones replay reads. */
+export type ModelReviewInputOf<Scheduler extends AnySchedulerCore> =
+  IsAny<ModelReviewInputFieldsOf<Scheduler>> extends true
+    ? unknown
+    : [ModelReviewInputFieldsOf<Scheduler>] extends [never]
+      ? unknown
+      : ModelReviewInputFieldsOf<Scheduler>
+
 // The default branch spells out `Rating` so hovers keep the alias name.
 type RescheduleRatingField<R extends number> =
   IsSameType<R, Rating> extends true
@@ -45,13 +80,13 @@ type RescheduleRatingField<R extends number> =
 
 /**
  * A review the scheduler can replay, widened to accept manual ratings so they
- * can be filtered out instead of rejected.
+ * can be filtered out instead of rejected, with its review input `Fields`.
  */
-export type RescheduleReview<Time, R extends number = Rating> = Omit<
-  ForwardItem<Time>,
-  'rating'
-> &
-  RescheduleRatingField<R>
+export type RescheduleReview<
+  Time,
+  R extends number = Rating,
+  Fields = unknown,
+> = Omit<ForwardItem<Time>, 'rating'> & RescheduleRatingField<R> & Fields
 
 export type NonManualReview<Time, G extends number = Grade> = ForwardItem<
   Time,
@@ -62,13 +97,19 @@ export interface ReplayInput<
   MemoryState extends object,
   Time,
   R extends number = Rating,
+  Fields = unknown,
 > {
-  readonly history: readonly RescheduleReview<Time, R>[]
+  readonly history: readonly RescheduleReview<Time, R, Fields>[]
   readonly initialState?: Readonly<MemoryState> | null
 }
 
-export interface RescheduleInput<Card, Time, R extends number = Rating> {
-  readonly history: readonly RescheduleReview<Time, R>[]
+export interface RescheduleInput<
+  Card,
+  Time,
+  R extends number = Rating,
+  Fields = unknown,
+> {
+  readonly history: readonly RescheduleReview<Time, R, Fields>[]
   readonly initialCard?: Card
 }
 
