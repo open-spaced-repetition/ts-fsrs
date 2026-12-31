@@ -50,6 +50,8 @@ const result = reschedule.reschedule({ history, initialCard: card })
 
 `replay` reconstructs stability (`2.3065`) from the history alone; `reschedule` recomputes the card and its due time through the scheduler.
 
+If the model's `forward` function returns a packed typed array (for example a `Float64Array` with one fixed-width row per review) instead of an array of states, `memoryStates` is that array unmodified and `memoryState` is a `subarray` view of its last row, sharing the same buffer. You must build packed models, schedulers and `Reschedule` from the same package (for example all from `ts-fsrs`); mixing packages is not supported.
+
 ## Per-review input (`reviewInput`)
 
 Manual ratings are skipped before `reviewInput` is parsed. For each non-manual history item:
@@ -63,8 +65,6 @@ Manual ratings are skipped before `reviewInput` is parsed. For each non-manual h
 <RunCode code={reviewInputCode} />
 
 In the example above, `replay` passes only `hintUsed` (`replayStability: 1`), while `reschedule` passes `hintUsed` and `boost: 2` (`rescheduleDue: "2026-01-03T00:00:00.000Z"`).
-
-If the model's `forward` function returns a packed typed array (for example a `Float64Array` with one fixed-width row per review) instead of an array of states, `memoryStates` is that array unmodified and `memoryState` is a `subarray` view of its last row, sharing the same buffer. You must build packed models, schedulers and `Reschedule` from the same package (for example all from `ts-fsrs`); mixing packages is not supported.
 
 **Related types** — `RescheduleReview`, `NonManualReview`, `ReplayResult`, `ReplayResultOf`, `RescheduleResult`, and the inference types `CardOf`, `MemoryStateOf`, `MemoryStatesOf`, `TimeOf`, `ScheduleResultOf`, `ReviewInputOf`, `ModelReviewInputOf`.
 
