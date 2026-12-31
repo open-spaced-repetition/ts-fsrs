@@ -11,7 +11,7 @@ import type { Grade } from '@/primitives/rating.js'
 import { defaultRatingScale } from '@/primitives/rating-scale.js'
 import type { IsAny, Prettify } from '@/schema/index.js'
 import { SRSOperationError } from '@/schema/index.js'
-import { BaseScheduler } from './base.js'
+import { createCore } from './create-core.js'
 import { createSchedulerDefaultValue } from './default-value.js'
 import type { SchedulerEnvFor, SchedulerNameOf } from './infer.js'
 import { createSchedulerRatings } from './ratings.js'
@@ -194,8 +194,7 @@ export function defineScheduler<
           initialized = true
         }
 
-        // biome-ignore lint/suspicious/noExplicitAny: runtime Env avoids TS7 TS2590
-        return new BaseScheduler<any, M, C>({
+        return createCore({
           model,
           chrono,
           ratings,

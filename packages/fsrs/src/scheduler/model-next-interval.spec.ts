@@ -199,6 +199,49 @@ describe('FSRS-7 defined as a memory model', () => {
     )
   })
 
+  it('needs the review input of every memory core Reschedule may run', () => {
+    const defineWith = <Input extends z.ZodObject>(reviewInput: Input) =>
+      defineScheduler({
+        model: defineModel({
+          ...FSRS7MemoryModel,
+          schema: { ...FSRS7MemoryModel.schema, reviewInput },
+        }),
+        chrono: reviewedDateChrono,
+      })
+    const gain = defineWith(z.object({ gain: z.number('Expected gain') }))
+    const hint = defineWith(z.object({ hint: z.string('Expected hint') }))
+    const pick = (withGain: boolean) =>
+      new Reschedule((withGain ? gain : hint).create({ config }))
+    const gained = HISTORY.map((review) => ({ ...review, gain: 1 }))
+    const hinted = HISTORY.map((review) => ({ ...review, hint: 'x' }))
+    const history = gained.map((review) => ({ ...review, hint: 'x' }))
+    const { memoryState } = new Reschedule(memory.create({ config })).replay({
+      history: HISTORY,
+    })
+
+    for (const withGain of [true, false]) {
+      const picked = pick(withGain)
+      expect(picked.replay({ history }).memoryState).toEqual(memoryState)
+      expect(picked.reschedule({ history }).card).toMatchObject(memoryState)
+    }
+    // @ts-expect-error one of the cores requires gain
+    expect(() => pick(true).reschedule({ history: hinted })).toThrow(
+      'Expected gain'
+    )
+    // @ts-expect-error one of the cores requires hint
+    expect(() => pick(false).reschedule({ history: gained })).toThrow(
+      'Expected hint'
+    )
+    // @ts-expect-error one of the models requires gain
+    expect(() => pick(true).replay({ history: hinted })).toThrow(
+      'Expected gain'
+    )
+    // @ts-expect-error one of the models requires hint
+    expect(() => pick(false).replay({ history: gained })).toThrow(
+      'Expected hint'
+    )
+  })
+
   it('takes every rating of a custom scale from any scheduler core', () => {
     const model = defineModel({
       name: 'custom-scale',

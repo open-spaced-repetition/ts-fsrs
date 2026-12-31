@@ -13,7 +13,7 @@ import {
 } from '@/model/sm2.test.js'
 import { gradeSchema, Rating, State } from '@/primitives/index.js'
 import { defineSchema, isObject, numberSchema } from '@/schema/index.js'
-import { BaseScheduler } from './base.js'
+import { createCore } from './create-core.js'
 import { createSchedulerDefaultValue } from './default-value.js'
 import { defineScheduler } from './define-scheduler.js'
 import type { AnySchedulerCore } from './scheduler.js'
@@ -1677,6 +1677,17 @@ describe('SchedulerCore.nextInterval', () => {
     ).toBe(1 / 1440)
     expect(interval).not.toHaveBeenCalled()
   })
+
+  it('works destructured and stays in a spread scheduler', () => {
+    const { nextInterval } = core
+    const card = core.newCard({ now: 0 })
+    const state = { interval: 10, easeFactor: 2.5, reviewStep: 3 }
+
+    expect(
+      nextInterval(state, 0.9, { card, grade: Rating.Good, elapsedDays: 1 })
+    ).toBe(10)
+    expect({ ...core }.nextInterval).toBe(nextInterval)
+  })
 })
 
 describe('SchedulerCore.forget', () => {
@@ -2180,8 +2191,7 @@ describe('card schema validation', () => {
           : { issues: [{ message: 'Expected card object' }] }
     )
     const scheduler = createSM2NumericScheduler()
-    // biome-ignore lint/suspicious/noExplicitAny: malformed schema runtime test
-    const unmarkedCore = new BaseScheduler<any>({
+    const unmarkedCore = createCore({
       model: SM2Model,
       chrono: numericChrono,
       schema: {
@@ -2194,7 +2204,7 @@ describe('card schema validation', () => {
         middlewares: [],
       }),
       config,
-    })
+    }) as AnySchedulerCore
 
     expect(() =>
       unmarkedCore.review({
@@ -2210,7 +2220,7 @@ describe('card schema validation', () => {
       })
     ).toThrow('Parsed scheduler card is missing model memory state')
     expect(() =>
-      unmarkedCore.nextInterval?.(
+      unmarkedCore.nextInterval(
         { interval: 1, easeFactor: 2.5, reviewStep: 1 },
         0.9,
         {
