@@ -28,8 +28,6 @@ import {
   elapsedDaysSchema,
   parse,
   runMiddlewares,
-  SRSOperationError,
-  SRSSchemaError,
   scheduledDaysSchema,
 } from '@/schema/index.js'
 import type { ScheduleResult } from './fields.js'
@@ -48,6 +46,11 @@ import type {
   SchedulerNextIntervalContext,
   SchedulerSchema,
 } from './scheduler.js'
+import {
+  reviewedTimeBasis,
+  scheduledTimeBasis,
+  type TimeBasisRules,
+} from './time-basis.js'
 
 export interface BaseSchedulerContext<
   Env extends BlankSchedulerEnv,
@@ -207,8 +210,7 @@ export class BaseScheduler<
   readonly chrono: ReturnType<C['create']>
   readonly ratings: BaseSchedulerCore<Env, M, C>['ratings']
   private readonly schedulerDefinition: SchedulerDefinition<M, C>
-  /** The chronology records review times and no interval is solved. */
-  private readonly hasReviewedTimeBasis: boolean
+  private readonly timeBasis: TimeBasisRules
   private readonly defaultValue: SchedulerDefaultValue<Env>
   private readonly schema: SchedulerSchema<Env>
   private readonly nextIntervalHandlers: readonly (
@@ -244,7 +246,8 @@ export class BaseScheduler<
       middlewares = [],
     } = ctx
     this.schedulerDefinition = Object.freeze({ model, chrono })
-    this.hasReviewedTimeBasis = chrono.timeBasis === 'reviewed'
+    this.timeBasis =
+      chrono.timeBasis === 'reviewed' ? reviewedTimeBasis : scheduledTimeBasis
     this.ratings = (ratings ?? defaultSchedulerRatings) as typeof this.ratings
     this.schema = schema
     this.defaultValue = defaultValue
@@ -626,15 +629,7 @@ export class BaseScheduler<
       }
     ) as PreparedReview<Env>['time']
 
-    if (
-      this.hasReviewedTimeBasis &&
-      card.state !== State.New &&
-      time.previous == null
-    ) {
-      throw new SRSSchemaError([
-        { message: 'Expected the last review time of a reviewed card' },
-      ])
-    }
+    this.timeBasis.checkLastReview(card, time)
     const _elapsedDays =
       card.state === State.New
         ? 0
@@ -834,25 +829,14 @@ export class BaseScheduler<
       scheduledDays,
       input: { now },
     } = ctx
-    if (this.hasReviewedTimeBasis) {
-      if (scheduledDays !== undefined) {
-        throw new SRSOperationError(
-          'Unexpected scheduledDays: a chrono with a reviewed time basis schedules no interval'
-        )
-      }
-    } else if (scheduledDays === undefined) {
-      throw new Error('Expected scheduledDays after review middleware')
-    }
+    const cardTime = this.timeBasis.cardTime(this.chrono, now, scheduledDays)
     const chronoCardDefault = this.schedulerDefinition.chrono.defaultValue?.card
     if (chronoCardDefault) {
       assignEnumerableDataFields(
         result.card,
         chronoCardDefault({
           config: this.config,
-          time:
-            scheduledDays === undefined
-              ? now
-              : this.chrono.add(now, scheduledDays),
+          time: cardTime(),
           previous: now,
         })
       )
@@ -865,7 +849,7 @@ export class BaseScheduler<
         result.revlog,
         chronoRevlogDefault({
           config: this.config,
-          time: this.hasReviewedTimeBasis ? now : prepared.time.current,
+          time: this.timeBasis.revlogTime(prepared.time, now),
           previous: { previous: prepared.time.previous, current: now },
         })
       )

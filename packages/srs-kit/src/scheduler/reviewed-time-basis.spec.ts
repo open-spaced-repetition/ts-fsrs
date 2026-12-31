@@ -239,7 +239,8 @@ describe('scheduler with a reviewed time basis', () => {
   })
 
   it('treats an undefined previous time as a missing last review', () => {
-    // A plain JavaScript normalizer can return undefined instead of null.
+    // A plain JavaScript normalizer can return undefined instead of null, and a
+    // time other than the review's.
     const core = defineScheduler({
       model: SM2Model,
       chrono: defineChrono({
@@ -247,14 +248,9 @@ describe('scheduler with a reviewed time basis', () => {
         schema: reviewedDateChrono.schema,
         defaultValue: reviewedDateChrono.defaultValue,
         create: reviewedDateChrono.create,
-        normalize(value) {
-          return {
-            value: {
-              previous: undefined as never,
-              current: 'card' in value ? value.time : value.revlog.reviewTime,
-            },
-          }
-        },
+        normalize: () => ({
+          value: { previous: undefined as never, current: at(-1) },
+        }),
       }),
     }).create({ config: reviewedConfig })
     const first = core.review({
@@ -264,6 +260,7 @@ describe('scheduler with a reviewed time basis', () => {
     })
 
     expect(first.card.lastReviewAt).toBe(START)
+    expect(first.revlog.reviewTime).toBe(START)
     expectSchemaError(
       () => core.review({ card: first.card, grade: Rating.Good, now: at(1) }),
       'Expected the last review time of a reviewed card'
@@ -341,21 +338,20 @@ describe('scheduler with a reviewed time basis', () => {
   })
 
   it('rejects an interval written by a custom middleware', () => {
+    const intervalWriter = defineMiddleware({
+      name: Symbol('test.interval-writer'),
+      handlers: {
+        review(ctx, next) {
+          next()
+          ctx.scheduledDays = 0
+        },
+      },
+    })
     const core = defineScheduler({
       model: SM2Model,
       chrono: reviewedDateChrono,
     })
-      .use(
-        defineMiddleware({
-          name: Symbol('test.interval-writer'),
-          handlers: {
-            review(ctx, next) {
-              next()
-              ctx.scheduledDays = 0
-            },
-          },
-        })
-      )
+      .use(intervalWriter)
       .create({ config: reviewedConfig })
     const card = core.newCard({ now: START })
     const message =
@@ -367,6 +363,20 @@ describe('scheduler with a reviewed time basis', () => {
     )
     expectOperationError(
       () => Array.from(core.preview({ card, now: START })),
+      message
+    )
+
+    // Checked for a chrono that writes no review time on the card, too.
+    const numericCore = defineScheduler({
+      model: SM2Model,
+      chrono: defineChrono({ ...numericChrono, timeBasis: 'reviewed' }),
+    })
+      .use(intervalWriter)
+      .create({ config })
+    const numericCard = numericCore.newCard({ now: 0 })
+    expectOperationError(
+      () =>
+        numericCore.review({ card: numericCard, grade: Rating.Good, now: 0 }),
       message
     )
   })
