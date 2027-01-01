@@ -6,6 +6,7 @@ import {
   type ChronoCardOf,
   type ChronoRevlogOf,
   type ChronoSchema,
+  type ChronoTimeBasis,
   type ChronoTimeOf,
   defineChrono,
   defineChronoTimeNormalizer,
@@ -46,10 +47,36 @@ describe('defineChrono', () => {
     expect('card' in chrono.schema).toBe(false)
     expect('revlog' in chrono.schema).toBe(false)
     expect(chrono.defaultValue).toEqual({})
+    expect(chrono.timeBasis).toBeUndefined()
     expect(instance.now()).toBe(0)
     expect(instance.compare).toBeUndefined()
     expect(instance.difference(3, 3)).toBe(0)
   })
+
+  it.each(['scheduled', 'reviewed'] as const)(
+    'keeps a declared %s time basis',
+    (timeBasis) => {
+      const chrono = defineChrono({
+        timeBasis,
+        schema: { time: numberSchema },
+        normalize(value) {
+          return { value: { previous: null, current: value.time } }
+        },
+        create() {
+          return {
+            now: () => 0,
+            difference: (from, to) => to - from,
+            add: (from, days) => from + days,
+          }
+        },
+      })
+
+      expect(chrono.timeBasis).toBe(timeBasis)
+      expectTypeOf(chrono.timeBasis).toEqualTypeOf<
+        ChronoTimeBasis | undefined
+      >()
+    }
+  )
 
   it('preserves schema and context inference', () => {
     const chrono = defineChrono({

@@ -46,6 +46,11 @@ import type {
   SchedulerNextIntervalContext,
   SchedulerSchema,
 } from './scheduler.js'
+import {
+  reviewedTimeBasis,
+  scheduledTimeBasis,
+  type TimeBasisRules,
+} from './time-basis.js'
 
 export interface BaseSchedulerContext<
   Env extends BlankSchedulerEnv,
@@ -205,6 +210,7 @@ export class BaseScheduler<
   readonly chrono: ReturnType<C['create']>
   readonly ratings: BaseSchedulerCore<Env, M, C>['ratings']
   private readonly schedulerDefinition: SchedulerDefinition<M, C>
+  private readonly timeBasis: TimeBasisRules
   private readonly defaultValue: SchedulerDefaultValue<Env>
   private readonly schema: SchedulerSchema<Env>
   private readonly nextIntervalHandlers: readonly (
@@ -240,6 +246,8 @@ export class BaseScheduler<
       middlewares = [],
     } = ctx
     this.schedulerDefinition = Object.freeze({ model, chrono })
+    this.timeBasis =
+      chrono.timeBasis === 'reviewed' ? reviewedTimeBasis : scheduledTimeBasis
     this.ratings = (ratings ?? defaultSchedulerRatings) as typeof this.ratings
     this.schema = schema
     this.defaultValue = defaultValue
@@ -621,6 +629,7 @@ export class BaseScheduler<
       }
     ) as PreparedReview<Env>['time']
 
+    this.timeBasis.checkLastReview(card, time)
     const _elapsedDays =
       card.state === State.New
         ? 0
@@ -747,16 +756,10 @@ export class BaseScheduler<
       (scoped) => new ReviewInput<Env>(input, scoped)
     )
 
+    // The interval is solved by the innermost middleware defineScheduler
+    // appends; the candidate caches the step it already ran.
     runMiddlewares(handlers, ctx, (ctx) => {
-      const memoryState = ctx.candidate.step(ctx.input.grade)
-      ctx.scheduledDays ??= ctx.candidate.nextInterval(
-        memoryState,
-        parse(
-          desiredRetentionSchema,
-          ctx.candidate.desiredRetention[ctx.input.grade]
-        )
-      )
-      this.finalizeReview(prepared, ctx, memoryState)
+      this.finalizeReview(prepared, ctx, ctx.candidate.step(ctx.input.grade))
     })
     this.applyReviewChronoDefaults(prepared, ctx)
     return ctx.result
@@ -826,16 +829,14 @@ export class BaseScheduler<
       scheduledDays,
       input: { now },
     } = ctx
-    if (scheduledDays === undefined) {
-      throw new Error('Expected scheduledDays after review middleware')
-    }
+    const cardTime = this.timeBasis.cardTime(this.chrono, now, scheduledDays)
     const chronoCardDefault = this.schedulerDefinition.chrono.defaultValue?.card
     if (chronoCardDefault) {
       assignEnumerableDataFields(
         result.card,
         chronoCardDefault({
           config: this.config,
-          time: this.chrono.add(now, scheduledDays),
+          time: cardTime(),
           previous: now,
         })
       )
@@ -848,7 +849,7 @@ export class BaseScheduler<
         result.revlog,
         chronoRevlogDefault({
           config: this.config,
-          time: prepared.time.current,
+          time: this.timeBasis.revlogTime(prepared.time, now),
           previous: { previous: prepared.time.previous, current: now },
         })
       )

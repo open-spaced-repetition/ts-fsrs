@@ -917,6 +917,15 @@ describe('SchedulerCore middleware handlers', () => {
     expect(() => Array.from(dateCore.preview({ card, now }))).toThrow(
       'Expected scheduledDays after review middleware'
     )
+
+    // Checked for a chrono that writes no due time on the card, too.
+    const numericCore = createSM2NumericScheduler()
+      .use(middleware)
+      .create({ config })
+    const numericCard = numericCore.newCard({ now: 0 })
+    expect(() =>
+      numericCore.review({ card: numericCard, grade: Rating.Good, now: 0 })
+    ).toThrow('Expected scheduledDays after review middleware')
   })
 
   it('uses zero elapsed days for a new card', () => {
