@@ -1,0 +1,30 @@
+{
+  "name": "@open-spaced-repetition/fsrs-residual",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "check": "biome check ./src",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --config vitest.config.ts",
+    "test:coverage": "vitest run --coverage --coverage.provider=istanbul"
+  },
+  "peerDependencies": {
+    "@open-spaced-repetition/srs-kit": "workspace:*"
+  },
+  "dependencies": {
+    "ts-fsrs": "workspace:*",
+    "zod": "^4.6.7"
+  }
+}

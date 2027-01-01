@@ -189,6 +189,12 @@
     "@open-spaced-repetition/binding#check:toml": {
       "outputs": []
     },
+    "@open-spaced-repetition/fsrs-residual#check": {
+      "dependsOn": ["build", "typecheck"]
+    },
+    "@open-spaced-repetition/fsrs-residual#typecheck": {
+      "dependsOn": ["^build"]
+    },
     "ts-fsrs#check": {
       "dependsOn": ["typecheck"],
       "outputs": [],

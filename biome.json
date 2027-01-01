@@ -64,6 +64,12 @@
   "overrides": [
     {
       "includes": [
+        "packages/fsrs-residual/src/__fixtures__/history-reference.json"
+      ],
+      "formatter": { "enabled": false }
+    },
+    {
+      "includes": [
         "packages/fsrs/**",
         "packages/srs-kit/**",
         "!**/*.spec.ts",
