@@ -220,6 +220,33 @@ describe('Reschedule review input', () => {
     pick(true).replay({
       history: [{ rating: Rating.Good, reviewTime: now, history: [] }],
     })
+
+    // The ternary is still a union of both cores, so T alone does not narrow
+    // it; the cast picks the core T names.
+    const pickBy = <T extends boolean>(withHistory: T) =>
+      new Reschedule(
+        (withHistory ? historyOnly : middlewareOnly) as T extends true
+          ? typeof historyOnly
+          : typeof middlewareOnly
+      )
+    const withHistory = reviews.map((review) => ({ ...review, history: [] }))
+    // @ts-expect-error the history core requires history
+    expect(() => pickBy(true).reschedule({ history: hinted })).toThrow(
+      'Expected review history'
+    )
+    pickBy(true).reschedule({ history: withHistory })
+    pickBy(true).replay({ history: withHistory })
+    // @ts-expect-error the middleware core requires hint
+    expect(() => pickBy(false).reschedule({ history: withHistory })).toThrow(
+      'Expected hint'
+    )
+    pickBy(false).reschedule({ history: hinted })
+    pickBy(false).replay({ history: reviews })
+    const flag = Math.random() > 2
+    // @ts-expect-error one of the cores requires hint
+    expect(() => pickBy(flag).reschedule({ history: withHistory })).toThrow(
+      'Expected hint'
+    )
   })
 
   it('types items from the schemas each path reads', () => {
