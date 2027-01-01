@@ -21,6 +21,7 @@ defineMiddleware(definition): Middleware
 | `schema.config` / `card` / `revlog` / `cardInitInput` | Declare and validate fields. |
 | `scheduleStatus` | Declares extra accepted statuses, for example `['buried']`. |
 | `handlers.nextInterval` | Runs interval policies for review and direct `scheduler.nextInterval()` queries; update `ctx.candidate.desiredRetention[ctx.input.grade]` before `next()` or `ctx.scheduledDays` afterward. |
+| `requiresInterval` | Set to `true` when `handlers.review` reads `ctx.scheduledDays` without declaring `handlers.nextInterval`. A scheduler whose Chrono has a `'reviewed'` time basis rejects such middleware, and any middleware with `handlers.nextInterval`. |
 | `defaultValue.card` | Supply fields when creating or forgetting a card. |
 | `handlers.review` / `handlers.rollback` | Run around `next()`; update `ctx.result`. |
 
