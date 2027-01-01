@@ -172,7 +172,8 @@ type ExtendSchedulerCardInitSchema<
 /**
  * The model's `reviewInput` as a scheduler env; adds nothing without one or
  * for `AnyModel`. Read from `schema`, as `Model<infer Env>` loses it for a
- * model defined with another copy of these types.
+ * model defined with another copy of these types. The `any` input tells
+ * `AnyModel` from a schema whose output is as wide, like `object`.
  */
 type ModelReviewInputEnv<M extends AnyModel> = M extends {
   readonly schema: {
@@ -182,7 +183,10 @@ type ModelReviewInputEnv<M extends AnyModel> = M extends {
   ? [Schema] extends [undefined]
     ? // biome-ignore lint/complexity/noBannedTypes: `unknown` would absorb a union
       {}
-    : AnyReviewInputSchema extends Schema
+    : [AnyReviewInputSchema, IsAny<SchemaInput<NonNullable<Schema>>>] extends [
+          Schema,
+          true,
+        ]
       ? // biome-ignore lint/complexity/noBannedTypes: `unknown` would absorb a union
         {}
       : {

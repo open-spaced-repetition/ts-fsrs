@@ -40,6 +40,7 @@ import {
   type SchemaOutput,
   type SRSSchema,
   SRSSchemaError,
+  type StandardSchemaV1,
 } from '@/schema/index.js'
 import { defineScheduler } from './define-scheduler.js'
 import type { SchedulerEnvFor, SchedulerReviewInputOf } from './infer.js'
@@ -263,6 +264,39 @@ describe('review input shared by the model and middleware', () => {
     expectTypeOf<Review<EnvOf<typeof SM2Model, [typeof either]>>>().toExtend<
       HistoryReviewInput | Boost
     >()
+  })
+
+  it('keeps the input of a plain Standard Schema with a wide output', () => {
+    /** The history schema, typed as a plain Standard Schema. */
+    const defineWith = <Input, Output extends object>() =>
+      defineScheduler({
+        model: defineModel({
+          ...SM2Model,
+          schema: {
+            ...SM2Model.schema,
+            reviewInput: historyReviewInputSchema as StandardSchemaV1<
+              unknown,
+              object
+            > as StandardSchemaV1<Input, Output>,
+          },
+        }),
+        chrono: dateChrono,
+      })
+    const wide = defineWith<HistoryReviewInput, object>()
+    const core = wide.create({ config: sm2Config })
+    const good = { card: core.newCard({ now }), grade: Rating.Good, now }
+    expect(core.review({ ...good, history })).toEqual(plain.review(good))
+    // @ts-expect-error history is required
+    expect(() => core.review(good)).toThrow('Expected review history')
+    type AnyRecord = Record<string, unknown>
+    const record = defineWith<AnyRecord, AnyRecord>()
+    expectTypeOf<
+      SchedulerReviewInputOf<typeof record>
+    >().toEqualTypeOf<AnyRecord>()
+    // An `any` input whose output has known fields still counts as declared.
+    // biome-ignore lint/suspicious/noExplicitAny: the case under test
+    const anyInput = defineWith<any, HistoryReviewInput>()
+    expectTypeOf<SchedulerReviewInputOf<typeof anyInput>>().toBeAny()
   })
 
   it('reads it in every call, parsed once, validated first, never stored', () => {
