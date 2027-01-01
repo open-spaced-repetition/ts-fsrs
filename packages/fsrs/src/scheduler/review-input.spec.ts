@@ -236,6 +236,10 @@ describe('Reschedule review input', () => {
     )
     pickBy(true).reschedule({ history: withHistory })
     pickBy(true).replay({ history: withHistory })
+    // @ts-expect-error the history model requires history
+    expect(() => pickBy(true).replay({ history: reviews })).toThrow(
+      'Expected review history'
+    )
     // @ts-expect-error the middleware core requires hint
     expect(() => pickBy(false).reschedule({ history: withHistory })).toThrow(
       'Expected hint'
@@ -247,6 +251,11 @@ describe('Reschedule review input', () => {
     expect(() => pickBy(flag).reschedule({ history: withHistory })).toThrow(
       'Expected hint'
     )
+    // @ts-expect-error one of the cores requires history
+    pickBy(flag).reschedule({ history: hinted })
+    pickBy(flag).reschedule({
+      history: [{ rating: Rating.Good, reviewTime: now, history: [], hint: 1 }],
+    })
   })
 
   it('types items from the schemas each path reads', () => {
