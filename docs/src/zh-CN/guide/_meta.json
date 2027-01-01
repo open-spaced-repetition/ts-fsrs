@@ -9,6 +9,7 @@
   "architecture",
   "state-transitions",
   "llms",
+  "react-native",
   {
     "type": "dir",
     "name": "model",
