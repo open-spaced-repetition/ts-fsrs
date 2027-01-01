@@ -8,6 +8,7 @@ import { withBase, withSiteOrigin } from '@rspress/core/runtime'
 import RunCode from '../../../components/RunCode'
 import customModelCode from '@/snippets/run-code/custom-model.ts?raw'
 import modelCode from '@/snippets/run-code/model.ts?raw'
+import memoryModelCode from '@/snippets/run-code/memory-model.ts?raw'
 
 # Model overview
 
@@ -80,6 +81,22 @@ The schemas describe the public boundary and are consumed when a scheduler creat
 :::warning Use bypass only with prepared config
 Only use `FSRS6Model.create({ config, bypass: true })` when the caller has explicitly completed that model's migration, clipping, schema validation, and range checks. It skips those create-time steps and freezing. Never use `bypass` for raw user, storage, or network input.
 :::
+
+### Memory models
+
+A model is responsible for memory: `step` and `forward` update the memory state, and `forgettingCurve` estimates recall. Solving `nextInterval` is an extra ability that only scheduling a due time needs. A model whose `create` returns no `nextInterval` is a `MemoryModel`. It runs with a Chrono whose `timeBasis` is `'reviewed'`, which records review times and schedules nothing. The example defines the memory of FSRS-7 that way and runs it with a [Chrono that solves no interval](../chrono/#define-a-chrono-that-solves-no-interval).
+
+```ts twoslash fold height=420 file="../../../snippets/run-code/memory-model.ts"
+```
+
+<RunCode code={memoryModelCode} />
+
+Neither the scheduler nor its model has `nextInterval`, yet review and rollback work as usual. The last value is the error that `dateChrono` raises for the same model.
+
+- `defineModel` returns a `Model` when `create` returns `nextInterval`, and a `MemoryModel` otherwise. Their cores are `ModelCore` and `MemoryModelCore`, and their schedulers are `SchedulerCore` and `MemorySchedulerCore`. Only the first of each pair has `nextInterval`, in its type and at runtime.
+- Every `Model` is also a `MemoryModel`. `AnyMemoryModel` and `AnyMemorySchedulerCore` accept both kinds; `AnyModel`, `AnyModelCore`, and `AnySchedulerCore` accept only models that solve `nextInterval`.
+- A Chrono that schedules a due time, including one that declares no `timeBasis`, needs `nextInterval`. With a `MemoryModel`, the `defineScheduler` call is a type error and `.create()` throws `SRSOperationError`.
+- Middleware contexts keep their types. For a `MemoryModel`, `ctx.candidate.nextInterval` throws `SRSOperationError`.
 
 ## Model versions
 

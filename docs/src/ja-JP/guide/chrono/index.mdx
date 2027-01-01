@@ -78,7 +78,8 @@ ts-fsrs にこのためのプリセットはありません。次の例では、
 - `defaultValue` が受け取る `time` は、イベントが起きた時刻です。card のデフォルトは `newCard` と `forget` でも実行され、そのとき `previous` は `null` です。
 - New カードの経過日数はゼロです。それ以外のカードには前回の復習時刻が必要で、ない場合は復習が `SRSSchemaError` を投げます。
 - 学習や再学習のステップは設定されないため、Again と評価してもカードは Review 状態のままです。
+- 期日を決めないので、モデルに必要なのは記憶部分だけです。[記憶モデル](../model/#記憶モデル)を参照してください。
 
 :::note 間隔ポリシーは拒否されます
-この Chrono を使うスケジューラに、`nextInterval` ハンドラを宣言するミドルウェアや `requiresInterval` を設定したミドルウェアがあると、`.create()` は `SRSOperationError` を投げます。目標保持率、ファジング、学習ステップ、最大間隔、単調間隔、Cost ADR、scheduled-days の各ミドルウェアが該当します。独自のミドルウェアが `ctx.scheduledDays` を書き込むと、復習も `SRSOperationError` を投げます。間隔が必要なときは `scheduler.nextInterval(...)` または `scheduler.model.nextInterval(...)` で個別に求められます。どちらもカードには書き込みません。
+この Chrono を使うスケジューラに、`nextInterval` ハンドラを宣言するミドルウェアや `requiresInterval` を設定したミドルウェアがあると、`.create()` は `SRSOperationError` を投げます。目標保持率、ファジング、学習ステップ、最大間隔、単調間隔、Cost ADR、scheduled-days の各ミドルウェアが該当します。独自のミドルウェアが `ctx.scheduledDays` を書き込むと、復習も `SRSOperationError` を投げます。モデルが `nextInterval` を定義していれば、間隔が必要なときに `scheduler.nextInterval(...)` または `scheduler.model.nextInterval(...)` で個別に求められます。どちらもカードには書き込みません。
 :::

@@ -8,6 +8,7 @@ import { withBase, withSiteOrigin } from '@rspress/core/runtime'
 import RunCode from '../../../components/RunCode'
 import customModelCode from '@/snippets/run-code/custom-model.ts?raw'
 import modelCode from '@/snippets/run-code/model.ts?raw'
+import memoryModelCode from '@/snippets/run-code/memory-model.ts?raw'
 
 # モデル概要
 
@@ -80,6 +81,22 @@ Schema は public 境界を記述し、scheduler が schema を合成すると�
 :::warning bypass は準備済みの設定だけに使う
 呼び出し側が対象モデルの migrate、clip、schema 検証、範囲検査を明示的に完了している場合に限り、`FSRS6Model.create({ config, bypass: true })` を使えます。create 時のこれらの処理と freeze は省略されます。ユーザー入力、ストレージ、ネットワークから得た未検証の設定には `bypass` を使わないでください。
 :::
+
+### 記憶モデル
+
+モデルの役割は記憶です。`step` と `forward` が記憶状態を更新し、`forgettingCurve` が想起確率を見積もります。`nextInterval` を求めることは追加の能力で、期日を決めるときだけ必要です。`create` が返すコアに `nextInterval` がないモデルは `MemoryModel` で、`timeBasis` が `'reviewed'` の Chrono と組み合わせます。この Chrono は復習時刻を記録するだけで、期日を決めません。次の例では FSRS-7 の記憶部分をこの形で定義し、[間隔を求めない Chrono](../chrono/#間隔を求めない-chrono-を定義する) と一緒に動かします。
+
+```ts twoslash fold height=420 file="../../../snippets/run-code/memory-model.ts"
+```
+
+<RunCode code={memoryModelCode} />
+
+スケジューラにもそのモデルにも `nextInterval` はありませんが、復習とロールバックは通常どおり動きます。最後の値は、同じモデルを `dateChrono` と組み合わせたときに投げられるエラーです。
+
+- `create` が `nextInterval` を返すと `defineModel` は `Model` を返し、そうでなければ `MemoryModel` を返します。コアはそれぞれ `ModelCore` と `MemoryModelCore`、スケジューラは `SchedulerCore` と `MemorySchedulerCore` です。どの組でも `nextInterval` を持つのは前者だけで、型でも実行時でも同じです。
+- すべての `Model` は `MemoryModel` でもあります。`AnyMemoryModel` と `AnyMemorySchedulerCore` は両方を受け取り、`AnyModel`、`AnyModelCore`、`AnySchedulerCore` は `nextInterval` を求められるモデルだけを受け取ります。
+- 期日を決める Chrono（`timeBasis` を宣言していないものを含む）には `nextInterval` が必要です。`MemoryModel` と組み合わせると、`defineScheduler` の呼び出しが型エラーになり、`.create()` は `SRSOperationError` を投げます。
+- ミドルウェアのコンテキストの型は変わりません。モデルが `MemoryModel` のとき、`ctx.candidate.nextInterval` は `SRSOperationError` を投げます。
 
 ## モデルバージョン
 

@@ -78,7 +78,8 @@ ts-fsrs 没有内置这样的预设。下面的示例自行定义一个：复用
 - `defaultValue` 收到的 `time` 是事件发生的时间。card 的默认值在 `newCard` 和 `forget` 时也会执行，此时 `previous` 为 `null`。
 - New 卡片的经过天数为零。其他卡片必须带有上次复习时间，否则复习会抛出 `SRSSchemaError`。
 - 不会安排学习或重学步骤，因此即使评为 Again，卡片仍处于 Review 状态。
+- 不排到期时间，所以模型只需要记忆部分。见[记忆模型](../model/#记忆模型)。
 
 :::note 间隔策略会被拒绝
-使用这种 Chrono 的调度器如果注册了声明 `nextInterval` 处理器或设置了 `requiresInterval` 的中间件，`.create()` 会抛出 `SRSOperationError`：包括目标保留率、模糊、学习步骤、最大间隔、单调间隔、Cost ADR 和 scheduled-days 中间件。自定义中间件写入 `ctx.scheduledDays` 时，复习也会抛出 `SRSOperationError`。需要间隔时可调用 `scheduler.nextInterval(...)` 或 `scheduler.model.nextInterval(...)` 单独查询，两者都不会写入卡片。
+使用这种 Chrono 的调度器如果注册了声明 `nextInterval` 处理器或设置了 `requiresInterval` 的中间件，`.create()` 会抛出 `SRSOperationError`：包括目标保留率、模糊、学习步骤、最大间隔、单调间隔、Cost ADR 和 scheduled-days 中间件。自定义中间件写入 `ctx.scheduledDays` 时，复习也会抛出 `SRSOperationError`。模型定义了 `nextInterval` 时，可调用 `scheduler.nextInterval(...)` 或 `scheduler.model.nextInterval(...)` 单独查询间隔，两者都不会写入卡片。
 :::

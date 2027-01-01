@@ -8,6 +8,7 @@ import { withBase, withSiteOrigin } from '@rspress/core/runtime'
 import RunCode from '../../../components/RunCode'
 import customModelCode from '@/snippets/run-code/custom-model.ts?raw'
 import modelCode from '@/snippets/run-code/model.ts?raw'
+import memoryModelCode from '@/snippets/run-code/memory-model.ts?raw'
 
 # 模型概覽
 
@@ -80,6 +81,22 @@ Schema 描述公開邊界，並在 scheduler 組合 schema 時使用。直接呼
 :::warning bypass 僅用於已處理的設定
 只有呼叫方已明確完成該模型的 migrate、clip、schema 驗證和範圍檢查後，才能使用 `FSRS6Model.create({ config, bypass: true })`。它會略過這些 create 階段的處理以及凍結。不要對來自使用者、儲存空間或網路的原始設定使用 `bypass`。
 :::
+
+### 記憶模型
+
+模型負責記憶：`step` 和 `forward` 更新記憶狀態，`forgettingCurve` 估計回憶機率。求解 `nextInterval` 是額外的能力，只有排到期時間才需要。`create` 回傳的核心裡沒有 `nextInterval` 的模型是 `MemoryModel`，它與 `timeBasis` 為 `'reviewed'` 的 Chrono 搭配：這種 Chrono 只記錄複習時間，不排到期時間。下面的範例依這種方式定義 FSRS-7 的記憶部分，並與[不求解間隔的 Chrono](../chrono/#定義不求解間隔的-chrono) 一起執行。
+
+```ts twoslash fold height=420 file="../../../snippets/run-code/memory-model.ts"
+```
+
+<RunCode code={memoryModelCode} />
+
+排程器和它的模型都沒有 `nextInterval`，複習和撤銷照常運作。最後一項是同一個模型搭配 `dateChrono` 時拋出的錯誤。
+
+- `create` 回傳了 `nextInterval` 時，`defineModel` 回傳 `Model`，否則回傳 `MemoryModel`。它們的核心分別是 `ModelCore` 和 `MemoryModelCore`，排程器分別是 `SchedulerCore` 和 `MemorySchedulerCore`。每一對裡只有前者有 `nextInterval`，型別和執行時都是如此。
+- 每個 `Model` 同時也是 `MemoryModel`。`AnyMemoryModel` 和 `AnyMemorySchedulerCore` 兩種都接受；`AnyModel`、`AnyModelCore` 和 `AnySchedulerCore` 只接受能求解 `nextInterval` 的模型。
+- 要排到期時間的 Chrono（包括沒有宣告 `timeBasis` 的）需要 `nextInterval`。搭配 `MemoryModel` 時，`defineScheduler` 呼叫會回報型別錯誤，`.create()` 會拋出 `SRSOperationError`。
+- 中介軟體上下文的型別不變。模型是 `MemoryModel` 時，`ctx.candidate.nextInterval` 會拋出 `SRSOperationError`。
 
 ## 模型版本
 

@@ -78,7 +78,8 @@ Retrievability falls from 0.915 on January 4 to 0.885 on January 8. Rating the c
 - `defaultValue` receives the time of the event as `time`. The card default also runs for `newCard` and `forget`, with `previous: null`.
 - A New card uses zero elapsed days. Any other card must carry its last review time, or the review throws `SRSSchemaError`.
 - No learning or relearning step is scheduled, so a card stays in the Review state even after Again.
+- No due time is scheduled, so the model only needs its memory. See [Memory models](../model/#memory-models).
 
 :::note Interval policies are rejected
-`.create()` throws `SRSOperationError` when a scheduler with this Chrono has middleware that declares a `nextInterval` handler or sets `requiresInterval`: the desired-retention, fuzz, learning-steps, maximum-interval, monotonic-interval, Cost ADR, and scheduled-days middleware. A custom middleware that writes `ctx.scheduledDays` makes the review throw the same error. Query an interval on demand with `scheduler.nextInterval(...)` or `scheduler.model.nextInterval(...)`; neither writes to the card.
+`.create()` throws `SRSOperationError` when a scheduler with this Chrono has middleware that declares a `nextInterval` handler or sets `requiresInterval`: the desired-retention, fuzz, learning-steps, maximum-interval, monotonic-interval, Cost ADR, and scheduled-days middleware. A custom middleware that writes `ctx.scheduledDays` makes the review throw the same error. When the model defines `nextInterval`, query an interval on demand with `scheduler.nextInterval(...)` or `scheduler.model.nextInterval(...)`; neither writes to the card.
 :::

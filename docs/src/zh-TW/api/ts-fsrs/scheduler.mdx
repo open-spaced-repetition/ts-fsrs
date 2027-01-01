@@ -20,7 +20,7 @@ import schedulerCode from '@/snippets/run-code/api/ts-fsrs/scheduler.ts?raw'
 | `preview` | `preview({ card, now? })` | 依數值升冪針對 `scheduler.ratings.preview` 中每個評分產生 `{ grade, card, revlog }` 的惰性可迭代物件（預設為四個 FSRS 評分）。 |
 | `rollback` | `rollback({ card, revlog })` | 使用其儲存的 revlog，復原為複習前的卡片。 |
 | `forget` | `forget({ card, now? })` | 透過其預設值重置的卡片。 |
-| `nextInterval` | `nextInterval(memoryState, desiredRetention, { card, grade, elapsedDays })` | 接收已計算的評分後記憶狀態，透過 `handlers.nextInterval` 回傳天數，不執行 review 處理函式，也不推進卡片或 chrono。 |
+| `nextInterval` | `nextInterval(memoryState, desiredRetention, { card, grade, elapsedDays })` | 接收已計算的評分後記憶狀態，透過 `handlers.nextInterval` 回傳天數，不執行 review 處理函式，也不推進卡片或 chrono。只有模型能求解 `nextInterval` 時才存在。 |
 
 `review` 與 `preview` 絕不會修改傳入的卡片；它們會回傳新卡片。`rollback` 接受一次複習的 `{ card, revlog }`，並還原為複習前的卡片。`review`、`nextInterval`、`forward` 以及 revlog 解析都會以 `scheduler.ratings.gradeSchema` 驗證評分（手動評分或評分方案外的值會擲出 `SRSSchemaError`）；`forward` 會在呼叫 `model.step` 前先驗證所有歷史項目的評分。
 
