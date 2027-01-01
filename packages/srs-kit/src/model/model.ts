@@ -93,6 +93,11 @@ type ModelForwardResult<Env extends BlankModelCoreEnv> =
       ? Result
       : readonly Env['memoryState'][]
 
+// The `any` forms of `MemoryModelCore` and `MemoryModel` take every model, so
+// there `forward` may return anything, a packed typed array included.
+type MemoryModelForwardResult<Env extends BlankModelCoreEnv> =
+  IsAny<Env['memoryState']> extends true ? any : ModelForwardResult<Env>
+
 type ModelCoreGrade<Env extends BlankModelCoreEnv> =
   IsAny<Env> extends true
     ? any
@@ -117,7 +122,14 @@ type ModelInputFn<Fields, Fn extends (...args: any) => unknown> =
     ? { call(...args: Parameters<Fn>): ReturnType<Fn> }['call']
     : Fn
 
-export interface ModelCore<Env extends BlankModelCoreEnv = BlankModelCoreEnv> {
+/**
+ * The memory of a model: how a review changes the memory state (`step`,
+ * `forward`) and how much is still recalled after some time
+ * (`forgettingCurve`).
+ */
+export interface MemoryModelCore<
+  Env extends BlankModelCoreEnv = BlankModelCoreEnv,
+> {
   readonly config: ModelCoreConfig<Env>
   readonly bounds: ModelBounds<Env['memoryState']>
   readonly algorithm: Env['algorithm']
@@ -128,14 +140,34 @@ export interface ModelCore<Env extends BlankModelCoreEnv = BlankModelCoreEnv> {
         ModelCoreReviewInput<Env['reviewInput']>
     ) => Env['memoryState']
   >
-  readonly nextInterval: (
-    memoryState: Readonly<Env['memoryState']>,
-    desiredRetention: number
-  ) => number
   readonly forgettingCurve: (
     memoryState: Readonly<Env['memoryState']>,
     elapsedDays: number
   ) => number
+  readonly forward: ModelInputFn<
+    Env['reviewInput'],
+    (
+      input: ModelForwardInput<
+        Env['memoryState'],
+        ModelCoreGrade<Env>,
+        ModelReview<ModelCoreGrade<Env>> &
+          ModelCoreReviewInput<Env['reviewInput']>
+      >
+    ) => MemoryModelForwardResult<Env>
+  >
+}
+
+/**
+ * A memory core that also solves `nextInterval`: after how many days recall
+ * drops to `desiredRetention`. Scheduling a due time needs it.
+ */
+export interface ModelCore<Env extends BlankModelCoreEnv = BlankModelCoreEnv>
+  extends MemoryModelCore<Env> {
+  readonly nextInterval: (
+    memoryState: Readonly<Env['memoryState']>,
+    desiredRetention: number
+  ) => number
+  // Restated so `ModelCore<any>` keeps its `readonly any[]` result.
   readonly forward: ModelInputFn<
     Env['reviewInput'],
     (
@@ -244,7 +276,8 @@ type ModelRatings<Env extends BlankModelEnv> =
       ? RatingScale
       : undefined
 
-export interface Model<Env extends BlankModelEnv = BlankModelEnv> {
+/** A model of memory: its schemas, defaults, and the `create` of its core. */
+export interface MemoryModel<Env extends BlankModelEnv = BlankModelEnv> {
   readonly name: Env['name']
   readonly ratings?: ModelRatings<Env>
   readonly schema: ModelSchema<Env>
@@ -253,10 +286,29 @@ export interface Model<Env extends BlankModelEnv = BlankModelEnv> {
       readonly config: SchemaOutput<Env['config']>
     }) => SchemaInput<Env['memoryState']>
   }
+  // Takes what `ModelCreate` takes and returns the memory core. Written out
+  // here: hovers would print the name of an alias, and it is not exported.
+  readonly create: (
+    ...args: Parameters<ModelCreate<Env, Env['algorithm']>>
+  ) => Env extends unknown
+    ? MemoryModelCore<
+        {
+          readonly config: SchemaOutput<Env['config']>
+          readonly memoryState: SchemaOutput<Env['memoryState']>
+          readonly algorithm: Env['algorithm']
+        } & ModelCreateEnvExtras<Env>
+      >
+    : never
+}
+
+/** A memory model whose cores also solve `nextInterval`. */
+export interface Model<Env extends BlankModelEnv = BlankModelEnv>
+  extends MemoryModel<Env> {
   readonly create: ModelCreate<Env, Env['algorithm']>
 }
 
 export type AnyModel = Model<any>
+export type AnyMemoryModel = MemoryModel<any>
 
 type DefineModelGrade<Ratings extends RatingScale | undefined> = [
   undefined,
@@ -329,14 +381,16 @@ type DefineModelReviewInput<
 
 // `step` and `forward` are replaced so `defineModel` can infer `ForwardResult`
 // and work with generic `Ratings` parameters without deferred env conditionals.
+// `create` returns the memory core; `nextInterval` is an addition to it.
 type DefineModelCreate<
+  Definition,
   Schema extends BlankModelSchema,
   Algorithm,
   ForwardResult,
   Ratings extends RatingScale | undefined,
   ReviewInputSchema extends AnyReviewInputSchema | undefined,
 > = (...args: Parameters<ModelCreate<Schema, Algorithm>>) => Omit<
-  ModelCore<{
+  MemoryModelCore<{
     readonly config: SchemaOutput<Schema['config']>
     readonly memoryState: SchemaOutput<Schema['memoryState']>
     readonly algorithm: Algorithm
@@ -358,7 +412,31 @@ type DefineModelCreate<
         DefineModelReviewInput<ReviewInputSchema>
     >
   ) => ForwardResult
-}
+  readonly nextInterval?: (
+    memoryState: Readonly<SchemaOutput<Schema['memoryState']>>,
+    desiredRetention: number
+  ) => number
+} & DefineModelNextInterval<Definition>
+
+// Explicit type arguments infer no `create` to read `nextInterval` from, so
+// there it stays required and the result stays a `Model`.
+type DefineModelNextInterval<Definition> = [Definition] extends [
+  { readonly create: unknown },
+]
+  ? unknown
+  : { readonly nextInterval: NonNullable<unknown> }
+
+type SolvingCore = { readonly nextInterval: (...args: never) => unknown }
+
+// What `defineModel` returns: a `Model` when the inferred `create` returns
+// `nextInterval`, is `any`, or was not inferred; a `MemoryModel` otherwise.
+type DefinedModel<Definition, Env extends BlankModelEnv> = [
+  Definition,
+] extends [{ readonly create: (...args: never) => SolvingCore }]
+  ? Model<Env>
+  : [Definition] extends [{ readonly create: unknown }]
+    ? MemoryModel<Env>
+    : Model<Env>
 
 export function defineModel<
   const Name extends string | symbol,
@@ -388,6 +466,7 @@ export function defineModel<
       }) => SchemaInput<MemoryStateSchema>
     }
     readonly create: DefineModelCreate<
+      Definition,
       {
         readonly config: ConfigSchema
         readonly memoryState: MemoryStateSchema
@@ -399,7 +478,8 @@ export function defineModel<
     >
   }
 ) {
-  return definition as unknown as Model<
+  return definition as unknown as DefinedModel<
+    Definition,
     DefinedModelEnv<
       Name,
       ConfigSchema,

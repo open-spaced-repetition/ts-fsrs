@@ -60,6 +60,7 @@ export interface ReviewCandidateContext<G extends number = Grade> {
   readonly findGrade: (
     memoryState: Readonly<Record<string, unknown>>
   ) => G | undefined
+  /** Throws `SRSOperationError` when the model defines no `nextInterval`. */
   readonly nextInterval: (
     memoryState: Readonly<Record<string, unknown>>,
     desiredRetention: number
@@ -75,6 +76,10 @@ export type DesiredRetentionByGrade<G extends number = Grade> = Record<
 export interface NextIntervalMiddlewareContext<
   Env extends MiddlewareEnv = MiddlewareEnv,
 > extends MiddlewareContextBase<Env> {
+  /**
+   * The scheduler itself. It and its `model` have `nextInterval` only when
+   * the model defines it.
+   */
   readonly instance: AnySchedulerCore
   /** Also carries the declared `schema.reviewInput` fields, read-only. */
   readonly input: {
@@ -106,6 +111,7 @@ export interface ReviewMiddlewareContext<
 export interface RollbackMiddlewareContext<
   Env extends MiddlewareEnv = MiddlewareEnv,
 > extends MiddlewareContextBase<Env> {
+  /** See `NextIntervalMiddlewareContext['instance']`. */
   readonly instance: AnySchedulerCore
   readonly input: {
     readonly card: MiddlewareContextObjectOf<Env, 'card'>

@@ -20,7 +20,7 @@ import type {
   ModelGradeOf,
   ModelMemoryOf,
 } from '@/model/infer.js'
-import type { AnyModel, Model } from '@/model/model.js'
+import type { AnyMemoryModel, MemoryModel, Model } from '@/model/model.js'
 import type { Grade } from '@/primitives/rating.js'
 import type { ScheduleStatus } from '@/primitives/status.js'
 import type {
@@ -67,7 +67,7 @@ export type SchedulerConfigOutputOf<T extends HasSchema<'config'>> = {
 }
 
 export type SchedulerConfigInput<
-  M extends AnyModel,
+  M extends AnyMemoryModel,
   C extends AnyChrono,
   MWs extends readonly AnyMiddleware[],
 > = ModelConfigInputOf<M> &
@@ -75,7 +75,7 @@ export type SchedulerConfigInput<
   MiddlewareConfigPart<MWs, 'input'>
 
 export type SchedulerConfigOutput<
-  M extends AnyModel,
+  M extends AnyMemoryModel,
   C extends AnyChrono,
   MWs extends readonly AnyMiddleware[],
 > = ModelConfigOf<M> &
@@ -175,7 +175,7 @@ type ExtendSchedulerCardInitSchema<
  * model defined with another copy of these types. The `any` input tells
  * `AnyModel` from a schema whose output is as wide, like `object`.
  */
-type ModelReviewInputEnv<M extends AnyModel> = M extends {
+type ModelReviewInputEnv<M extends AnyMemoryModel> = M extends {
   readonly schema: {
     readonly reviewInput?: infer Schema extends AnySchema | undefined
   }
@@ -341,7 +341,7 @@ type ChronoObjectFields<
 > = Key extends 'card' ? ChronoCardOf<C> : ChronoRevlogOf<C>
 
 type SchedulerObjectFields<
-  M extends AnyModel,
+  M extends AnyMemoryModel,
   C extends AnyChrono,
   MWs extends readonly AnyMiddleware[],
   Key extends SchedulerObjectKey,
@@ -359,47 +359,52 @@ type SchedulerObjectFields<
 >
 
 export type SchedulerCardFields<
-  M extends AnyModel,
+  M extends AnyMemoryModel,
   C extends AnyChrono,
   MWs extends readonly AnyMiddleware[],
 > = Mutable<SchedulerObjectFields<M, C, MWs, 'card'>>
 
 export type SchedulerRevlogFields<
-  M extends AnyModel,
+  M extends AnyMemoryModel,
   C extends AnyChrono,
   MWs extends readonly AnyMiddleware[],
 > = Mutable<SchedulerObjectFields<M, C, MWs, 'revlog'>>
 
-export type SchedulerNameOf<M extends AnyModel> = M extends {
+export type SchedulerNameOf<M extends AnyMemoryModel> = M extends {
   readonly name: infer Name
 }
   ? Extract<Name, string | symbol>
   : never
 
+type ModelRatingsEnv<Env> = Env extends {
+  readonly grade: infer G extends number
+  readonly rating: infer R extends number
+}
+  ? { readonly grade: G; readonly rating: R }
+  : unknown
+
 /**
  * `ratings` of a custom-scale model and `preview` of a preview subset, if any.
  * `{} &`, as a bare `unknown` would absorb the other members of a model union.
  * Not `EmptyPart`, as hovers would print it.
+ * Reads the model env as a `Model` first, as `ModelGradeOf` does.
  */
 type SchedulerRatingsEnvFor<
-  M extends AnyModel,
+  M extends AnyMemoryModel,
   PreviewGrade extends number,
 > = (IsAny<M> extends true
   ? unknown
   : M extends Model<infer Env>
-    ? {} & (Env extends {
-        readonly grade: infer G extends number
-        readonly rating: infer R extends number
-      }
-        ? { readonly grade: G; readonly rating: R }
-        : unknown)
-    : unknown) &
+    ? {} & ModelRatingsEnv<Env>
+    : M extends MemoryModel<infer Env>
+      ? {} & ModelRatingsEnv<Env>
+      : unknown) &
   ([PreviewGrade] extends [never]
     ? unknown
     : { readonly preview: PreviewGrade })
 
 export type SchedulerEnvFor<
-  M extends AnyModel,
+  M extends AnyMemoryModel,
   C extends AnyChrono,
   MWs extends readonly AnyMiddleware[],
   PreviewGrade extends number = never,

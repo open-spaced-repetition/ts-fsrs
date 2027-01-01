@@ -2,7 +2,12 @@
 
 import type { AnyChrono, AnyChronoCore } from '@/chrono/chrono.js'
 import type { AnyMiddleware } from '@/middleware/index.js'
-import type { AnyModel, AnyModelCore } from '@/model/model.js'
+import type {
+  AnyMemoryModel,
+  AnyModel,
+  AnyModelCore,
+  MemoryModelCore,
+} from '@/model/model.js'
 import type { Grade, Rating } from '@/primitives/rating.js'
 import type {
   AnyObjectSchema,
@@ -127,7 +132,7 @@ export type BlankSchedulerCoreEnv = {
   /** Review input fields accepted next to the card; omitted when none. */
   readonly reviewInput?: unknown
   /** The definition, kept concrete when the model reads review input. */
-  readonly definition?: SchedulerDefinition
+  readonly definition?: SchedulerDefinition<AnyMemoryModel>
 }
 
 // Adds the env's `reviewInput`, `unknown` when it has none, to a scheduler
@@ -145,10 +150,21 @@ type SchedulerInputFn<Fields, Fn extends (...args: any) => unknown> =
     ? { call(...args: Parameters<Fn>): ReturnType<Fn> }['call']
     : Fn
 
+type MemorySchedulerCoreDefinition<Env extends BlankSchedulerCoreEnv> =
+  Env extends {
+    readonly definition: infer Definition extends
+      SchedulerDefinition<AnyMemoryModel>
+  }
+    ? Definition
+    : SchedulerDefinition<AnyMemoryModel>
+
+// Tests the env as the memory core does: `SchedulerCore` extends that core, and
+// TypeScript only relates conditional types that test the same thing.
 type SchedulerCoreDefinition<Env extends BlankSchedulerCoreEnv> = Env extends {
-  readonly definition: infer Definition extends SchedulerDefinition
+  readonly definition: infer Definition extends
+    SchedulerDefinition<AnyMemoryModel>
 }
-  ? Definition
+  ? Extract<Definition, SchedulerDefinition>
   : SchedulerDefinition
 
 type SchedulerCoreCardInitInput<Env extends BlankSchedulerCoreEnv> =
@@ -202,22 +218,26 @@ export interface SchedulerNextIntervalContext<Card, G extends number = Grade> {
 }
 
 export interface SchedulerDefinition<
-  Model extends AnyModel = AnyModel,
+  Model extends AnyMemoryModel = AnyModel,
   Chrono extends AnyChrono = AnyChrono,
 > {
   readonly model: Model
   readonly chrono: Chrono
 }
 
-export interface SchedulerCore<
+/**
+ * What every scheduler does with a memory model: create, review, preview,
+ * replay, forget and roll back cards.
+ */
+export interface MemorySchedulerCore<
   Env extends BlankSchedulerCoreEnv = BlankSchedulerCoreEnv,
-  M extends AnyModelCore = AnyModelCore,
+  M extends MemoryModelCore<any> = MemoryModelCore<any>,
   C extends AnyChronoCore = AnyChronoCore,
 > {
   readonly model: M
   readonly chrono: C
   /** Keeps a concrete model that declares `schema.reviewInput`, for replay. */
-  readonly definition: SchedulerCoreDefinition<Env>
+  readonly definition: MemorySchedulerCoreDefinition<Env>
   // One per env of a union, so that `manual` excludes only its own grades.
   // `Readonly<>` makes TS 5 compare members, so it accepts narrower ratings.
   readonly ratings: Env extends unknown
@@ -230,7 +250,9 @@ export interface SchedulerCore<
         >
     : never
   readonly config: Readonly<Env['config']>
-  readonly newCard: SchedulerNewCardFn<Env>
+  readonly newCard: IsAny<Env> extends true
+    ? (options?: any) => { [key: string]: any }
+    : SchedulerNewCardFn<Env>
   readonly forward: SchedulerInputFn<
     Env['reviewInput'],
     (
@@ -249,24 +271,6 @@ export interface SchedulerCore<
     readonly card: Env['card']['input']
     readonly now?: Env['chrono']
   }) => FlattenObject<Env['card']['output']>
-  /**
-   * Resolves the interval policy from an already computed post-rating state.
-   * Runs nextInterval handlers only; does not advance the card or chronology.
-   */
-  readonly nextInterval: SchedulerInputFn<
-    Env['reviewInput'],
-    (
-      memoryState: Parameters<M['nextInterval']>[0],
-      desiredRetention: number,
-      context: SchedulerReviewInputArg<
-        Env['reviewInput'],
-        SchedulerNextIntervalContext<
-          Env['card']['input'],
-          SchedulerCoreInputGrade<Env>
-        >
-      >
-    ) => number
-  >
   readonly review: SchedulerInputFn<
     Env['reviewInput'],
     (
@@ -301,6 +305,37 @@ export interface SchedulerCore<
   }) => FlattenObject<Env['card']['output']>
 }
 
+/** The scheduler of a model that solves `nextInterval`: it can query it too. */
+export interface SchedulerCore<
+  Env extends BlankSchedulerCoreEnv = BlankSchedulerCoreEnv,
+  M extends AnyModelCore = AnyModelCore,
+  C extends AnyChronoCore = AnyChronoCore,
+> extends MemorySchedulerCore<Env, M, C> {
+  /** Keeps a concrete model that declares `schema.reviewInput`, for replay. */
+  readonly definition: SchedulerCoreDefinition<Env>
+  // Restated so `SchedulerCore<any>` keeps its `newCard` signature.
+  readonly newCard: SchedulerNewCardFn<Env>
+  /**
+   * Resolves the interval policy from an already computed post-rating state.
+   * Runs nextInterval handlers only; does not advance the card or chronology.
+   */
+  readonly nextInterval: SchedulerInputFn<
+    Env['reviewInput'],
+    (
+      memoryState: Parameters<M['nextInterval']>[0],
+      desiredRetention: number,
+      context: SchedulerReviewInputArg<
+        Env['reviewInput'],
+        SchedulerNextIntervalContext<
+          Env['card']['input'],
+          SchedulerCoreInputGrade<Env>
+        >
+      >
+    ) => number
+  >
+}
+
+export type AnyMemorySchedulerCore = MemorySchedulerCore<any>
 export type AnySchedulerCore = SchedulerCore<any>
 
 // ==========
@@ -392,7 +427,7 @@ export interface SchedulerSchema<
 export type SchedulerUseFn<
   Name extends string | symbol,
   Env extends BlankSchedulerEnv,
-  M extends AnyModel = AnyModel,
+  M extends AnyMemoryModel = AnyModel,
   C extends AnyChrono = AnyChrono,
 > = <const AddedMWs extends readonly AnyMiddleware[]>(
   ...middlewares: AddedMWs
@@ -427,7 +462,7 @@ type SchedulerCoreReviewInputEnv<Env> = UnionToIntersection<
 
 // Carries a concrete model that declares `schema.reviewInput`, or a union with
 // one that does; adds nothing otherwise, keeping hovers unchanged.
-type SchedulerCoreDefinitionEnv<M extends AnyModel> = [
+type SchedulerCoreDefinitionEnv<M extends AnyMemoryModel> = [
   Extract<
     SchedulerEnvFor<M, AnyChrono, []>,
     { readonly reviewInput: AnySchema }
@@ -457,11 +492,12 @@ export interface SchedulerDefaultValue<Env extends BlankSchedulerEnv> {
 
 export type SchedulerCreate<
   Env extends BlankSchedulerEnv = BlankSchedulerEnv,
-  M extends AnyModel = AnyModel,
+  M extends AnyMemoryModel = AnyModel,
   C extends AnyChrono = AnyChrono,
 > = (ctx: {
   readonly config: SchemaInput<Env['config']>
-}) => SchedulerCore<
+}) => SchedulerCoreFor<
+  M,
   Prettify<
     SchedulerCoreEnv<Env> &
       CarrySchedulerRatingsEnv<Env> &
@@ -472,6 +508,26 @@ export type SchedulerCreate<
   ReturnType<C['create']>
 >
 
+// The model decides what its scheduler can do. `Kind` is `M` again and only
+// picks the branch: a generic `M` then resolves to `SchedulerCore` and keeps
+// its own core. `M` has no constraint here, because narrowing one would put
+// `AnyModelCore &` into that core. An `any` model takes both branches and
+// solves. No `infer` in the check: a union of models would get an equal core
+// for each model, and hovers would print them all.
+type SchedulerCoreFor<
+  M,
+  Env extends BlankSchedulerCoreEnv,
+  Core extends MemoryModelCore<any>,
+  C extends AnyChronoCore,
+  Kind = M,
+> = Kind extends AnyModel
+  ? [M] extends [AnyModel]
+    ? SchedulerCore<Env, ReturnType<M['create']>, C>
+    : never
+  : IsAny<Kind> extends true
+    ? never
+    : MemorySchedulerCore<Env, Core, C>
+
 /**
  * Scheduler definition that can be extended into independent middleware
  * branches and materialized with create().
@@ -479,7 +535,7 @@ export type SchedulerCreate<
 export interface CustomScheduler<
   Name extends string | symbol = string | symbol,
   Env extends BlankSchedulerEnv = BlankSchedulerEnv,
-  M extends AnyModel = AnyModel,
+  M extends AnyMemoryModel = AnyModel,
   C extends AnyChrono = AnyChrono,
 > {
   readonly name: Name

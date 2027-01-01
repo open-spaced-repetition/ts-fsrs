@@ -1,5 +1,5 @@
 import {
-  type AnySchedulerCore,
+  type AnyMemorySchedulerCore,
   type AnySchema,
   assignEnumerableDataFields,
   type IsAny,
@@ -27,7 +27,7 @@ import type {
 
 // History may include manual ratings, but every possible scheduler must accept each value.
 // `keyof` a union keeps shared ones; the condition hides this alias in hovers.
-type HistoryRating<S extends AnySchedulerCore> =
+type HistoryRating<S extends AnyMemorySchedulerCore> =
   IsAny<S> extends true ? number : number & keyof RatingRecord<S['ratings']>
 
 type RatingRecord<Ratings> = Ratings extends {
@@ -76,7 +76,7 @@ function lastMemoryState(memoryStates: unknown, reviewCount: number): object {
  * review-time, card and memory-state types to be inferred from the selected
  * core.
  */
-export class Reschedule<Scheduler extends AnySchedulerCore> {
+export class Reschedule<Scheduler extends AnyMemorySchedulerCore> {
   constructor(readonly scheduler: Scheduler) {}
 
   /**
