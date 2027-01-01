@@ -228,6 +228,28 @@ describe('Reschedule review input', () => {
     expectTypeOf<
       keyof Parameters<typeof either.replay>[0]['history'][number]
     >().toEqualTypeOf<'rating' | 'reviewTime' | 'history'>()
+    const hintModel = defineModel({
+      ...FSRS6Model,
+      schema: {
+        ...FSRS6Model.schema,
+        reviewInput: defineSchema<{ readonly hint: number }>(() => ({
+          issues: [],
+        })),
+      },
+    })
+    const both = defineScheduler({
+      model: historyModel as typeof historyModel | typeof hintModel,
+      chrono: dateChrono,
+    }).create({ config })
+    expectTypeOf<
+      Parameters<Reschedule<typeof both>['replay']>[0]['history'][number]
+    >().toExtend<HistoryInput & { readonly hint: number }>()
+    // Functions generic over the env still replay plain reviews.
+    const replayWith = <Env extends BlankSchedulerCoreEnv>(
+      core: SchedulerCore<Env>,
+      history: readonly ForwardItem<Env['chrono']>[]
+    ) => new Reschedule(core).replay({ history })
+    expectTypeOf(replayWith).toBeFunction()
 
     type OptionalCore = SchedulerCore<
       BlankSchedulerCoreEnv & {

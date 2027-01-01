@@ -264,6 +264,9 @@ describe('review input shared by the model and middleware', () => {
     expectTypeOf<Review<EnvOf<typeof SM2Model, [typeof either]>>>().toExtend<
       HistoryReviewInput | Boost
     >()
+    expectTypeOf<HandlerInput<typeof either>>().toExtend<
+      HistoryReviewInput | Boost
+    >()
   })
 
   it('keeps the input of a plain Standard Schema with a wide output', () => {

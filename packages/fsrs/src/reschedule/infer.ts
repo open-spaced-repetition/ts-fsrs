@@ -1,5 +1,6 @@
 import type {
   AnySchedulerCore,
+  AnySchema,
   ForwardItem,
   Grade,
   IsAny,
@@ -60,15 +61,32 @@ export type ReviewInputOf<Scheduler extends AnySchedulerCore> =
     ? ReviewInputFields<ForwardItemOf<Scheduler>>
     : unknown
 
-type ModelReviewInputFieldsOf<Scheduler extends AnySchedulerCore> = SchemaInput<
-  NonNullable<Scheduler['definition']['model']['schema']['reviewInput']>
+type ModelReviewInputSchemaOf<Scheduler extends AnySchedulerCore> = NonNullable<
+  Scheduler['definition']['model']['schema']['reviewInput']
 >
+
+type ModelReviewInputFieldsOf<Scheduler extends AnySchedulerCore> = SchemaInput<
+  ModelReviewInputSchemaOf<Scheduler>
+>
+
+// Inputs of a model union intersect; one parameter per schema keeps a schema's
+// own union input whole. No schema gives `unknown`.
+type IntersectSchemaInputs<Schema> = (
+  Schema extends AnySchema
+    ? (input: SchemaInput<Schema>) => void
+    : never
+) extends (input: infer Input) => void
+  ? Input
+  : never
 
 /** Review input fields of the model, the only ones replay reads. */
 export type ModelReviewInputOf<Scheduler extends AnySchedulerCore> =
-  IsAny<ModelReviewInputFieldsOf<Scheduler>> extends true
-    ? unknown
-    : [ModelReviewInputFieldsOf<Scheduler>] extends [never]
+  IsSameType<
+    IntersectSchemaInputs<ModelReviewInputSchemaOf<Scheduler>>,
+    ModelReviewInputFieldsOf<Scheduler>
+  > extends false
+    ? IntersectSchemaInputs<ModelReviewInputSchemaOf<Scheduler>>
+    : IsAny<ModelReviewInputFieldsOf<Scheduler>> extends true
       ? unknown
       : ModelReviewInputFieldsOf<Scheduler>
 
