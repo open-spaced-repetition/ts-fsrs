@@ -1,6 +1,7 @@
 import type {
   AnySchedulerCore,
   AnySchema,
+  FlattenObject,
   ForwardItem,
   Grade,
   IsAny,
@@ -52,43 +53,50 @@ type ReviewInputFields<Item> = {
   [Key in keyof Item as Exclude<Key, ForwardItemKey>]: Item[Key]
 } & {}
 
+// Any core of a union may run, so their fields intersect; one parameter per
+// core keeps a core's own union input whole.
+type IntersectCoreInputs<Scheduler extends AnySchedulerCore> = (
+  Scheduler extends unknown
+    ? (input: ReviewInputFields<ForwardItemOf<Scheduler>>) => void
+    : never
+) extends (input: infer Input) => void
+  ? Input
+  : never
+
 /**
  * Review input fields of each scheduler history item; none add nothing, which
  * is also the branch TypeScript checks in functions generic over the scheduler.
  */
 export type ReviewInputOf<Scheduler extends AnySchedulerCore> =
   IsSameType<KeysOfEach<ForwardItemOf<Scheduler>>, ForwardItemKey> extends false
-    ? ReviewInputFields<ForwardItemOf<Scheduler>>
+    ? FlattenObject<IntersectCoreInputs<Scheduler>>
     : unknown
 
-type ModelReviewInputSchemaOf<Scheduler extends AnySchedulerCore> = NonNullable<
-  Scheduler['definition']['model']['schema']['reviewInput']
->
-
-type ModelReviewInputFieldsOf<Scheduler extends AnySchedulerCore> = SchemaInput<
-  ModelReviewInputSchemaOf<Scheduler>
->
-
-// Inputs of a model union intersect; one parameter per schema keeps a schema's
-// own union input whole. No schema gives `unknown`.
+// Inputs of a model or core union intersect; one parameter per schema keeps a
+// schema's own union input whole. No schema gives `unknown`, as does the `any`
+// schema of a core that keeps no concrete model.
 type IntersectSchemaInputs<Schema> = (
   Schema extends AnySchema
-    ? (input: SchemaInput<Schema>) => void
+    ? (
+        input: IsAny<SchemaInput<Schema>> extends true
+          ? unknown
+          : SchemaInput<Schema>
+      ) => void
     : never
 ) extends (input: infer Input) => void
   ? Input
   : never
 
+type ModelReviewInputFieldsOf<Scheduler extends AnySchedulerCore> =
+  IntersectSchemaInputs<
+    NonNullable<Scheduler['definition']['model']['schema']['reviewInput']>
+  >
+
 /** Review input fields of the model, the only ones replay reads. */
 export type ModelReviewInputOf<Scheduler extends AnySchedulerCore> =
-  IsSameType<
-    IntersectSchemaInputs<ModelReviewInputSchemaOf<Scheduler>>,
-    ModelReviewInputFieldsOf<Scheduler>
-  > extends false
-    ? IntersectSchemaInputs<ModelReviewInputSchemaOf<Scheduler>>
-    : IsAny<ModelReviewInputFieldsOf<Scheduler>> extends true
-      ? unknown
-      : ModelReviewInputFieldsOf<Scheduler>
+  IsSameType<unknown, ModelReviewInputFieldsOf<Scheduler>> extends false
+    ? ModelReviewInputFieldsOf<Scheduler>
+    : unknown
 
 // The default branch spells out `Rating` so hovers keep the alias name.
 type RescheduleRatingField<R extends number> =
